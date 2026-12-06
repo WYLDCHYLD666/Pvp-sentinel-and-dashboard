@@ -1,0 +1,100 @@
+// Stable asset identity (Block 1). IDs come only from engine persistence or
+// Expansion's own IDs; an asset without either stays PENDING (empty ID).
+class SentinelAssetIdentity
+{
+    static string FormatPersistent(string prefix, int b1, int b2, int b3, int b4)
+    {
+        if (b1 == 0 && b2 == 0 && b3 == 0 && b4 == 0)
+        {
+            return "";
+        }
+
+        return prefix + "p:" + b1.ToString() + "-" + b2.ToString() + "-" + b3.ToString() + "-" + b4.ToString();
+    }
+
+    static string VehicleId(CarScript car, out string scope)
+    {
+        scope = "PENDING";
+        if (!car)
+        {
+            return "";
+        }
+
+#ifdef EXPANSIONMODVEHICLE
+        string expansionId = car.GetVehiclePersistentIDString();
+        if (expansionId != "")
+        {
+            scope = "EXPANSION_VEHICLE";
+            return "vehicle:x:" + expansionId;
+        }
+#endif
+
+        int b1, b2, b3, b4;
+        car.GetPersistentID(b1, b2, b3, b4);
+        string id = FormatPersistent("vehicle:", b1, b2, b3, b4);
+        if (id != "")
+        {
+            scope = "ENGINE_PERSISTENT";
+        }
+
+        return id;
+    }
+
+    static string BaseObjectKey(BaseBuildingBase obj)
+    {
+        if (!obj)
+        {
+            return "";
+        }
+
+        int b1, b2, b3, b4;
+        obj.GetPersistentID(b1, b2, b3, b4);
+        return FormatPersistent("", b1, b2, b3, b4);
+    }
+
+    static string BaseId(int territoryId, string anchorKey, out string scope)
+    {
+        if (territoryId > 0)
+        {
+            scope = "EXPANSION_TERRITORY";
+            return "base:territory:" + territoryId.ToString();
+        }
+
+        if (anchorKey != "")
+        {
+            scope = "BASE_ANCHOR";
+            string key = anchorKey;
+            if (key.IndexOf("p:") == 0)
+            {
+                key = key.Substring(2, key.Length() - 2);
+            }
+            return "base:anchor:" + key;
+        }
+
+        scope = "PENDING";
+        return "";
+    }
+
+    // Smallest non-empty key in sorted order: the same member stays the anchor
+    // for as long as it exists, whatever order members are discovered in.
+    static string PickAnchor(array<string> memberKeys)
+    {
+        if (!memberKeys)
+        {
+            return "";
+        }
+
+        array<string> sorted = new array<string>();
+        sorted.Copy(memberKeys);
+        sorted.Sort();
+        foreach (string key : sorted)
+        {
+            if (key != "")
+            {
+                return key;
+            }
+        }
+
+        return "";
+    }
+}
