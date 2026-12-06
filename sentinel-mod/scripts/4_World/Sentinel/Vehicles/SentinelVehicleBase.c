@@ -26,4 +26,22 @@ modded class CarScript
             SentinelEventStore.RecordVehicleActivity(this, "vehicle_damaged", PlayerBase.Cast(source));
         }
     }
+
+    override void EEInit()
+    {
+        super.EEInit();
+        SentinelAssetIndex.OnVehicleInit(this);
+    }
+
+    override void EEKilled(Object killer)
+    {
+        super.EEKilled(killer);
+        SentinelAssetIndex.OnKilled(this);
+    }
+
+    override void EEDelete(EntityAI parent)
+    {
+        SentinelAssetIndex.OnDeleted(this);
+        super.EEDelete(parent);
+    }
 }

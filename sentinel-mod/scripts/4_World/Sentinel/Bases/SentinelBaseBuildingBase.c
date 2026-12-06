@@ -8,4 +8,22 @@ modded class BaseBuildingBase
             SentinelEventStore.RecordBaseActivity(this, "base_damage", PlayerBase.Cast(source));
         }
     }
+
+    override void EEInit()
+    {
+        super.EEInit();
+        SentinelAssetIndex.OnBaseInit(this);
+    }
+
+    override void EEKilled(Object killer)
+    {
+        super.EEKilled(killer);
+        SentinelAssetIndex.OnKilled(this);
+    }
+
+    override void EEDelete(EntityAI parent)
+    {
+        SentinelAssetIndex.OnDeleted(this);
+        super.EEDelete(parent);
+    }
 }

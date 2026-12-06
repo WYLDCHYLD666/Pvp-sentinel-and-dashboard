@@ -332,6 +332,26 @@ class SentinelEventStore
         AddAssetEvent(assetKind + "_owner_verified", ownerName, ownerId, asset.GetPosition(), assetId, assetKind, asset.GetType(), "OBSERVED", "VERIFIED", ownerId, ownerName, ownerSource, "provider_owner_api", "provider_owner");
     }
 
+    // Block 1: events for assets tracked by SentinelAssetIndex, using its
+    // stable IDs instead of the positional registry.
+    static void RecordIndexedAssetEvent(string eventType, PlayerBase actor, SentinelAssetRecord rec, vector position, string evidenceSource, string evidenceType)
+    {
+        if (!rec || rec.id == "")
+        {
+            return;
+        }
+
+        string playerName = "";
+        string playerId = "";
+        if (actor && actor.GetIdentity())
+        {
+            playerName = actor.GetIdentity().GetName();
+            playerId = actor.GetIdentity().GetId();
+        }
+
+        AddAssetEvent(eventType, playerName, playerId, position, rec.id, rec.kind, rec.class_name, rec.state, rec.owner_status, rec.owner_id, rec.owner_name, rec.owner_source, evidenceSource, evidenceType);
+    }
+
     static void RecordVehicleActivity(CarScript vehicle, string eventType, PlayerBase player = null)
     {
         if (!vehicle || (eventType != "vehicle_engine_started" && eventType != "vehicle_engine_stopped" && eventType != "vehicle_damaged"))
@@ -345,6 +365,17 @@ class SentinelEventStore
         {
             playerName = player.GetIdentity().GetName();
             playerId = player.GetIdentity().GetId();
+        }
+
+        if (SentinelAssetIndex.Enabled())
+        {
+            SentinelAssetRecord indexed = SentinelAssetIndex.VehicleRecordOf(vehicle);
+            if (indexed)
+            {
+                indexed.pos = vehicle.GetPosition();
+                RecordIndexedAssetEvent(eventType, player, indexed, indexed.pos, "vehicle_native_hook", "vehicle_activity");
+            }
+            return;
         }
 
         SentinelAssetIntelligenceConfig config = SentinelAssetIntelligenceSettings.Get();
@@ -703,11 +734,7 @@ class SentinelEventStore
                 FPrintln(file, "          \"kind\": \"" + EscapeJson(s_EventAssetKinds.Get(i)) + "\",");
                 FPrintln(file, "          \"class_name\": \"" + EscapeJson(s_EventAssetClasses.Get(i)) + "\",");
                 FPrintln(file, "          \"state\": \"" + EscapeJson(s_EventAssetStates.Get(i)) + "\",");
-                string identityScope = "SESSION_RUNTIME_OR_POSITIONAL";
-                if (s_EventAssetIds.Get(i).IndexOf("sentinel:") == 0)
-                {
-                    identityScope = "PERSISTED_SENTINEL_REGISTRY";
-                }
+                string identityScope = SentinelAssetIdentity.ScopeForId(s_EventAssetIds.Get(i));
                 FPrintln(file, "          \"identity_scope\": \"" + identityScope + "\",");
                 FPrintln(file, "          \"owner_status\": \"" + EscapeJson(s_EventAssetOwnerStates.Get(i)) + "\",");
                 FPrintln(file, "          \"owner_player_id\": \"" + EscapeJson(s_EventAssetOwnerIds.Get(i)) + "\",");

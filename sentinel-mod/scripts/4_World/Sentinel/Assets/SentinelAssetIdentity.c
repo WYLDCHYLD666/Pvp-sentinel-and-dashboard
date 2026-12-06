@@ -75,6 +75,17 @@ class SentinelAssetIdentity
         return "";
     }
 
+    // identity_scope written to events.json, derived from the ID prefix.
+    static string ScopeForId(string id)
+    {
+        if (id.IndexOf("vehicle:x:") == 0) return "EXPANSION_VEHICLE";
+        if (id.IndexOf("vehicle:p:") == 0) return "ENGINE_PERSISTENT";
+        if (id.IndexOf("base:territory:") == 0) return "EXPANSION_TERRITORY";
+        if (id.IndexOf("base:anchor:") == 0) return "BASE_ANCHOR";
+        if (id.IndexOf("sentinel:") == 0) return "PERSISTED_SENTINEL_REGISTRY";
+        return "SESSION_RUNTIME_OR_POSITIONAL";
+    }
+
     // Smallest non-empty key in sorted order: the same member stays the anchor
     // for as long as it exists, whatever order members are discovered in.
     static string PickAnchor(array<string> memberKeys)

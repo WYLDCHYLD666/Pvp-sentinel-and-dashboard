@@ -9,6 +9,22 @@ class SentinelAssetSelfTest
     {
         s_Failures = 0;
         Check("harness", true);
+
+        string scope;
+        Check("format_zero_is_pending", SentinelAssetIdentity.FormatPersistent("vehicle:", 0, 0, 0, 0) == "");
+        Check("vehicle_ids_distinct", SentinelAssetIdentity.FormatPersistent("vehicle:", 1, 2, 3, 4) != SentinelAssetIdentity.FormatPersistent("vehicle:", 1, 2, 3, 5));
+        bool pendingOk = SentinelAssetIdentity.BaseId(0, "", scope) == "";
+        Check("pending_until_persistent_id", pendingOk && scope == "PENDING");
+        Check("territory_wins", SentinelAssetIdentity.BaseId(7, "p:1-2-3-4", scope) == "base:territory:7");
+        array<string> members = {"p:9-9-9-9", "p:1-0-0-0", ""};
+        Check("anchor_stable_order", SentinelAssetIdentity.PickAnchor(members) == "p:1-0-0-0");
+
+        Check("scope_from_prefix", SentinelAssetIdentity.ScopeForId("base:anchor:1-2-3-4") == "BASE_ANCHOR" && SentinelAssetIdentity.ScopeForId("vehicle:x:abc") == "EXPANSION_VEHICLE");
+
+        Check("shutdown_delete_ignored", SentinelAssetIndex.NextStateOnDelete(true, false, false) == "");
+        Check("store_beats_remove", SentinelAssetIndex.NextStateOnDelete(false, true, false) == "stored");
+        Check("plain_delete_removed", SentinelAssetIndex.NextStateOnDelete(false, false, false) == "removed");
+        Check("killed_then_delete_no_change", SentinelAssetIndex.NextStateOnDelete(false, false, true) == "");
         return s_Failures;
     }
 
