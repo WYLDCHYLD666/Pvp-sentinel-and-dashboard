@@ -29,6 +29,8 @@ class SentinelEventStore
     private static ref array<string> s_EventAssetOwnerIds = new array<string>();
     private static ref array<string> s_EventAssetOwnerNames = new array<string>();
     private static ref array<string> s_EventAssetOwnerSources = new array<string>();
+    // Pre-built JSON object for aggregated damage events ("" for none).
+    private static ref array<string> s_EventAssetDamage = new array<string>();
     private static ref map<string, bool> s_ObservedAssetIds = new map<string, bool>();
     private static bool s_HasBaseline = false;
     private static int s_NextSequence = 1;
@@ -65,6 +67,7 @@ class SentinelEventStore
         s_EventAssetOwnerIds.Clear();
         s_EventAssetOwnerNames.Clear();
         s_EventAssetOwnerSources.Clear();
+        s_EventAssetDamage.Clear();
         s_ObservedAssetIds.Clear();
         // Init runs before the repeating player scan starts. Treat the known
         // empty set as the baseline so players present on the first scan emit
@@ -366,6 +369,19 @@ class SentinelEventStore
         AddAssetEvent(eventType, playerName, playerId, position, rec.id, rec.kind, rec.class_name, rec.state, rec.owner_status, rec.owner_id, rec.owner_name, rec.owner_source, evidenceSource, evidenceType);
     }
 
+    // One aggregated damage window (SentinelDamageAggregator).
+    static void RecordAssetDamageEvent(string eventType, string attackerName, string attackerId, SentinelAssetRecord rec, vector position, string damageJson)
+    {
+        if (!rec || rec.id == "")
+        {
+            return;
+        }
+
+        AddAssetEvent(eventType, attackerName, attackerId, position, rec.id, rec.kind, rec.class_name, rec.state, rec.owner_status, rec.owner_id, rec.owner_name, rec.owner_source, "asset_damage_hook", "damage_window", false);
+        s_EventAssetDamage.Set(s_EventAssetDamage.Count() - 1, damageJson);
+        WriteEventsFile();
+    }
+
     static void RecordVehicleActivity(CarScript vehicle, string eventType, PlayerBase player = null)
     {
         if (!vehicle || (eventType != "vehicle_engine_started" && eventType != "vehicle_engine_stopped" && eventType != "vehicle_damaged"))
@@ -554,7 +570,7 @@ class SentinelEventStore
         InsertEmptyAsset();
     }
 
-    private static void AddAssetEvent(string eventType, string playerName, string playerId, vector position, string assetId, string assetKind, string assetClass, string assetState, string ownerState, string ownerId, string ownerName, string ownerSource, string evidenceSource, string evidenceType)
+    private static void AddAssetEvent(string eventType, string playerName, string playerId, vector position, string assetId, string assetKind, string assetClass, string assetState, string ownerState, string ownerId, string ownerName, string ownerSource, string evidenceSource, string evidenceType, bool writeFile = true)
     {
         s_EventSequences.Insert(s_NextSequence);
         s_EventTimestamps.Insert(BuildUtcTimestamp());
@@ -581,7 +597,10 @@ class SentinelEventStore
         s_NextSequence++;
 
         EnforceRetentionLimit();
-        WriteEventsFile();
+        if (writeFile)
+        {
+            WriteEventsFile();
+        }
         Print(SentinelConstants.LOG_PREFIX + " asset event " + eventType + " id=" + assetId + " owner_state=" + ownerState);
     }
 
@@ -595,6 +614,7 @@ class SentinelEventStore
         s_EventAssetOwnerIds.Insert("");
         s_EventAssetOwnerNames.Insert("");
         s_EventAssetOwnerSources.Insert("");
+        s_EventAssetDamage.Insert("");
     }
 
     private static void EnforceRetentionLimit()
@@ -629,6 +649,7 @@ class SentinelEventStore
             s_EventAssetOwnerIds.Remove(0);
             s_EventAssetOwnerNames.Remove(0);
             s_EventAssetOwnerSources.Remove(0);
+            s_EventAssetDamage.Remove(0);
         }
     }
 
@@ -660,6 +681,11 @@ class SentinelEventStore
     private static string BuildEventId(int sequence)
     {
         return s_SessionId + "-" + sequence.ToString();
+    }
+
+    static string EscapeJsonPublic(string value)
+    {
+        return EscapeJson(value);
     }
 
     private static string EscapeJson(string value)
@@ -758,7 +784,15 @@ class SentinelEventStore
                 FPrintln(file, "        \"ownership_evidence\": {");
                 FPrintln(file, "          \"type\": \"" + evidenceType + "\",");
                 FPrintln(file, "          \"source\": \"" + EscapeJson(evidenceSource) + "\"");
-                FPrintln(file, "        }");
+                if (s_EventAssetDamage.Get(i) != "")
+                {
+                    FPrintln(file, "        },");
+                    FPrintln(file, "        \"damage\": " + s_EventAssetDamage.Get(i));
+                }
+                else
+                {
+                    FPrintln(file, "        }");
+                }
                 FPrintln(file, "      }");
             }
             else if (s_EventTypes.Get(i) == "player_killed")

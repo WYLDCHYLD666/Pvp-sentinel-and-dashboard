@@ -76,6 +76,7 @@ class SentinelAssetIndex
     static void Tick()
     {
         ResolvePending();
+        SentinelDamageAggregator.FlushDue(GetGame().GetTime());
     }
 
     // ---- lifecycle entry points -------------------------------------------
@@ -236,7 +237,7 @@ class SentinelAssetIndex
     {
         if (entity)
         {
-            s_PendingStore.Set(entity.GetID(), true);
+            MarkPendingStoreId(entity.GetID());
         }
     }
 
@@ -244,13 +245,28 @@ class SentinelAssetIndex
     {
         if (entity)
         {
-            s_PendingStore.Remove(entity.GetID());
+            ClearPendingStoreId(entity.GetID());
         }
     }
 
     static bool IsPendingStore(EntityAI entity)
     {
-        return entity && s_PendingStore.Contains(entity.GetID());
+        return entity && IsPendingStoreId(entity.GetID());
+    }
+
+    static void MarkPendingStoreId(int key)
+    {
+        s_PendingStore.Set(key, true);
+    }
+
+    static void ClearPendingStoreId(int key)
+    {
+        s_PendingStore.Remove(key);
+    }
+
+    static bool IsPendingStoreId(int key)
+    {
+        return s_PendingStore.Contains(key);
     }
 
     static void BeginShutdown()
@@ -325,6 +341,16 @@ class SentinelAssetIndex
             }
         }
         return null;
+    }
+
+    static SentinelAssetRecord BaseRecordOf(EntityAI obj)
+    {
+        string baseId = BaseIdOfObject(obj);
+        if (baseId == "")
+        {
+            return null;
+        }
+        return s_BaseRecords.Get(baseId);
     }
 
     static string BaseIdOfObject(EntityAI obj)

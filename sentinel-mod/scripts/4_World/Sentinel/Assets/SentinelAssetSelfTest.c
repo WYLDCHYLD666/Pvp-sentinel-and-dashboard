@@ -24,6 +24,14 @@ class SentinelAssetSelfTest
         Check("owner_change_detected", SentinelAssetOwnership.OwnerChanged("UNKNOWN", "", "VERIFIED", "76561198000000000"));
         Check("owner_same_no_event", !SentinelAssetOwnership.OwnerChanged("VERIFIED", "a", "VERIFIED", "a"));
 
+        Check("first_hit_opens_window", SentinelDamageAggregator.Add("selftest", "p", "P", "ammo", 10, 0));
+        Check("second_hit_same_window", !SentinelDamageAggregator.Add("selftest", "p", "P", "ammo", 5, 1000));
+        Check("new_window_after_30s", SentinelDamageAggregator.Add("selftest", "p", "P", "ammo", 5, 31000));
+        SentinelDamageAggregator.Reset();
+        SentinelAssetIndex.MarkPendingStoreId(-424242);
+        SentinelAssetIndex.ClearPendingStoreId(-424242);
+        Check("garage_store_failed_clears_flag", SentinelAssetIndex.NextStateOnDelete(false, SentinelAssetIndex.IsPendingStoreId(-424242), false) == "removed");
+
         Check("shutdown_delete_ignored", SentinelAssetIndex.NextStateOnDelete(true, false, false) == "");
         Check("store_beats_remove", SentinelAssetIndex.NextStateOnDelete(false, true, false) == "stored");
         Check("plain_delete_removed", SentinelAssetIndex.NextStateOnDelete(false, false, false) == "removed");

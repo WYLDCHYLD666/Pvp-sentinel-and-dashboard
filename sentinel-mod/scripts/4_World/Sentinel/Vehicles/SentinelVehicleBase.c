@@ -21,10 +21,16 @@ modded class CarScript
     override void EEHitBy(TotalDamageResult damageResult, int damageType, EntityAI source, int component, string dmgZone, string ammo, vector modelPos, float speedCoef)
     {
         super.EEHitBy(damageResult, damageType, source, component, dmgZone, ammo, modelPos, speedCoef);
-        if (GetGame().IsServer())
+        if (!GetGame().IsServer())
         {
-            SentinelEventStore.RecordVehicleActivity(this, "vehicle_damaged", PlayerBase.Cast(source));
+            return;
         }
+        if (SentinelAssetIndex.Enabled())
+        {
+            SentinelDamageAggregator.OnHit(this, SentinelAssetIndex.VehicleRecordOf(this), damageResult, source, ammo);
+            return;
+        }
+        SentinelEventStore.RecordVehicleActivity(this, "vehicle_damaged", PlayerBase.Cast(source));
     }
 
     override void EEInit()
