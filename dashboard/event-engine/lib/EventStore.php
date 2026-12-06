@@ -111,11 +111,14 @@ final class SentinelEventStoreDb
             'z'=>isset($position['z']) ? (float)$position['z'] : ($event['z'] ?? null),
             'first_seen_at'=>$now, 'last_seen_at'=>$now, 'last_activity_at'=>$isActivity ? $now : null,
             'metadata_json'=>json_encode($asset, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}',
+            'sticky_owner'=>1,
         ];
         $this->upsertAsset($params);
 
         $evidence = is_array($metadata['ownership_evidence'] ?? null) ? $metadata['ownership_evidence'] : null;
-        if ($evidence !== null) {
+        // Attackers are not ownership evidence for what they damaged.
+        $damageTypes = ['base_damage', 'vehicle_damaged', 'vehicle_destroyed', 'base_object_destroyed'];
+        if ($evidence !== null && !in_array((string)$event['event_type'], $damageTypes, true)) {
             $this->pdo->prepare('INSERT OR IGNORE INTO intelligence_asset_evidence (
                 server_id, asset_id, source_event_id, player_id, player_name,
                 evidence_type, ownership_state, source, observed_at, details_json
@@ -168,21 +171,33 @@ INSERT INTO intelligence_assets (
             display_name=COALESCE(excluded.display_name, intelligence_assets.display_name),
             owner_status=CASE
                 WHEN intelligence_assets.owner_status='VERIFIED' AND excluded.owner_status<>'VERIFIED'
+                    AND (:sticky_owner = 1 OR excluded.last_seen_at < intelligence_assets.last_seen_at)
+                    THEN intelligence_assets.owner_status
+                WHEN :sticky_owner = 0 AND excluded.last_seen_at < intelligence_assets.last_seen_at
                     THEN intelligence_assets.owner_status
                 ELSE excluded.owner_status
             END,
             owner_player_id=CASE
                 WHEN intelligence_assets.owner_status='VERIFIED' AND excluded.owner_status<>'VERIFIED'
+                    AND (:sticky_owner = 1 OR excluded.last_seen_at < intelligence_assets.last_seen_at)
+                    THEN intelligence_assets.owner_player_id
+                WHEN :sticky_owner = 0 AND excluded.last_seen_at < intelligence_assets.last_seen_at
                     THEN intelligence_assets.owner_player_id
                 ELSE excluded.owner_player_id
             END,
             owner_player_name=CASE
                 WHEN intelligence_assets.owner_status='VERIFIED' AND excluded.owner_status<>'VERIFIED'
+                    AND (:sticky_owner = 1 OR excluded.last_seen_at < intelligence_assets.last_seen_at)
+                    THEN intelligence_assets.owner_player_name
+                WHEN :sticky_owner = 0 AND excluded.last_seen_at < intelligence_assets.last_seen_at
                     THEN intelligence_assets.owner_player_name
                 ELSE excluded.owner_player_name
             END,
             owner_source=CASE
                 WHEN intelligence_assets.owner_status='VERIFIED' AND excluded.owner_status<>'VERIFIED'
+                    AND (:sticky_owner = 1 OR excluded.last_seen_at < intelligence_assets.last_seen_at)
+                    THEN intelligence_assets.owner_source
+                WHEN :sticky_owner = 0 AND excluded.last_seen_at < intelligence_assets.last_seen_at
                     THEN intelligence_assets.owner_source
                 ELSE excluded.owner_source
             END,
@@ -242,6 +257,9 @@ SQL;
             'z'=>isset($position['z']) ? (float)$position['z'] : null,
             'first_seen_at'=>$observedAtUtc, 'last_seen_at'=>$observedAtUtc, 'last_activity_at'=>null,
             'metadata_json'=>json_encode($asset, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}',
+            // The mod re-reads Expansion every tick, so a newer snapshot may clear
+            // a VERIFIED owner (key reset, territory deleted); events never can.
+            'sticky_owner'=>0,
         ]);
     }
 

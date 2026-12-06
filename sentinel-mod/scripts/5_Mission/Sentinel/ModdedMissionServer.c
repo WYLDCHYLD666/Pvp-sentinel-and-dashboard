@@ -1,5 +1,12 @@
 modded class MissionServer
 {
+    override void OnMissionFinish()
+    {
+        // Entities deleted from here on are shutdown cleanup, not removals.
+        SentinelAssetIndex.BeginShutdown();
+        super.OnMissionFinish();
+    }
+
     override void OnInit()
     {
         super.OnInit();

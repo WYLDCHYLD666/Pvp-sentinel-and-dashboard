@@ -454,6 +454,7 @@ class SentinelAssetIndex
         map<string, ref SentinelAssetRecord> newBases = new map<string, ref SentinelAssetRecord>();
         map<int, bool> visited = new map<int, bool>();
         bool anyPending = false;
+        map<int, bool> pendingMembers = new map<int, bool>();
         float radiusSq = radius * radius;
 
         foreach (int seed : keys)
@@ -514,6 +515,10 @@ class SentinelAssetIndex
             if (baseId == "")
             {
                 anyPending = true;
+                foreach (int pendingKey : members)
+                {
+                    pendingMembers.Set(pendingKey, true);
+                }
                 continue;
             }
 
@@ -548,24 +553,43 @@ class SentinelAssetIndex
                 continue;
             }
             string successor = "";
+            bool memberPending = false;
             foreach (int formerKey, string formerBase : s_BaseOfObject)
             {
-                if (formerBase == oldId && newBaseOfObject.Contains(formerKey))
+                if (formerBase != oldId)
+                {
+                    continue;
+                }
+                if (newBaseOfObject.Contains(formerKey) && successor == "")
                 {
                     successor = newBaseOfObject.Get(formerKey);
-                    break;
+                }
+                if (pendingMembers.Contains(formerKey))
+                {
+                    memberPending = true;
                 }
             }
-            if (successor == "" && anyPending)
+            if (successor == "" && memberPending)
             {
-                // Its members may sit in a cluster whose ID is not resolved yet.
+                // Its surviving members sit in a cluster whose ID is not resolved
+                // yet: keep it (and their mapping) until that resolves.
                 newBases.Set(oldId, oldRec);
+                foreach (int keepKey, string keepBase : s_BaseOfObject)
+                {
+                    if (keepBase == oldId && pendingMembers.Contains(keepKey))
+                    {
+                        newBaseOfObject.Set(keepKey, oldId);
+                    }
+                }
                 continue;
             }
             if (successor != "")
             {
                 oldRec.state = "removed";
                 oldRec.superseded_by = successor;
+                // Event as well as the snapshot entry, so a pull that misses this
+                // one snapshot still learns the old ID is gone.
+                SentinelEventStore.RecordIndexedAssetEvent("base_superseded", null, oldRec, oldRec.pos, "base_native_hook", "base_superseded:" + successor);
             }
             else
             {
@@ -577,12 +601,12 @@ class SentinelAssetIndex
                 oldRec.state = lossState;
                 SentinelEventStore.RecordIndexedAssetEvent("base_" + lossState, null, oldRec, oldRec.pos, "base_native_hook", "base_" + lossState);
             }
+            s_BaseLossState.Remove(oldId);
             s_Departed.Insert(oldRec);
         }
 
         s_BaseRecords = newBases;
         s_BaseOfObject = newBaseOfObject;
-        s_BaseLossState.Clear();
         s_BasesDirty = anyPending;
     }
 

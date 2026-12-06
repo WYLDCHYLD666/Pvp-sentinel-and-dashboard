@@ -20,15 +20,8 @@ class SentinelAssetIdentity
             return "";
         }
 
-#ifdef EXPANSIONMODVEHICLE
-        string expansionId = car.GetVehiclePersistentIDString();
-        if (expansionId != "")
-        {
-            scope = "EXPANSION_VEHICLE";
-            return "vehicle:x:" + expansionId;
-        }
-#endif
-
+        // Expansion's persistent ID string is the same engine ID in hex (and
+        // all zeros, not empty, before it loads), so the engine ID alone is used.
         int b1, b2, b3, b4;
         car.GetPersistentID(b1, b2, b3, b4);
         string id = FormatPersistent("vehicle:", b1, b2, b3, b4);

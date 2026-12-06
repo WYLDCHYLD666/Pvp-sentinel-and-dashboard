@@ -15,12 +15,18 @@ class SentinelAssetOwnership
         string ownerName = "";
         string source = "";
 #ifdef EXPANSIONMODVEHICLE
-        if (car && car.Expansion_GetOwnerUID() != "")
+        // GetExpansionVehicle() accessors; the CarScript.Expansion_GetOwner*
+        // wrappers are deprecated and log an error with a stack trace per call.
+        if (car && car.GetExpansionVehicle())
         {
-            status = "VERIFIED";
-            ownerId = car.Expansion_GetOwnerUID();
-            ownerName = car.Expansion_GetOwnerName();
-            source = "expansion_vehicle_key";
+            string uid = car.GetExpansionVehicle().GetOwnerUID();
+            if (uid != "")
+            {
+                status = "VERIFIED";
+                ownerId = uid;
+                ownerName = car.GetExpansionVehicle().GetOwnerName();
+                source = "expansion_vehicle_key";
+            }
         }
 #endif
         Apply(rec, status, ownerId, ownerName, source);

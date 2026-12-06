@@ -77,6 +77,14 @@ write_snapshot($file, '2026-12-06T11:59:00Z', [$stored], []);
 $ingestor->ingestFile('server-a', $file);
 check_snapshot($store->asset('server-a', 'vehicle:x:garage-1')['state'] === 'stored', 'older snapshot does not undo departure');
 
+// A newer snapshot may clear a VERIFIED owner (territory deleted); an older one may not.
+write_snapshot($file, '2026-12-06T12:05:00Z', [array_merge($base, ['owner_status'=>'UNKNOWN', 'owner_player_id'=>'', 'owner_source'=>''])], []);
+$ingestor->ingestFile('server-a', $file);
+check_snapshot($store->asset('server-a', 'base:territory:7')['owner_status'] === 'UNKNOWN', 'newer snapshot clears stale VERIFIED owner');
+write_snapshot($file, '2026-12-06T12:04:00Z', [$base], []);
+$ingestor->ingestFile('server-a', $file);
+check_snapshot($store->asset('server-a', 'base:territory:7')['owner_status'] === 'UNKNOWN', 'older snapshot does not restore owner');
+
 // Server isolation.
 check_snapshot(count($store->listAssets('server-b', 'vehicle', ['limit'=>50])) === 0, 'server B sees nothing');
 
