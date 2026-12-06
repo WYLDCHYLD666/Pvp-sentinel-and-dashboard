@@ -111,41 +111,69 @@ function validateEventFile(string $file): void
     }
 }
 
+// Copies one remote file to $temporary. Throws RuntimeException on any failure
+// so callers decide whether the failure is fatal (events) or not (assets).
+function fetchRemoteFile(array $connection, string $remotePath, string $temporary): void
+{
+    $provider = (string)$connection['provider'];
+    if ($provider === 'generic-sftp') {
+        if (!function_exists('ssh2_connect')) throw new RuntimeException('SFTP is unavailable because PHP ssh2 is not installed.');
+        $session = @ssh2_connect((string)$connection['host'], (int)$connection['port']);
+        if ($session === false || !@ssh2_auth_password($session, (string)$connection['username'], (string)$connection['password'])) throw new RuntimeException('Could not authenticate to game-server SFTP storage.');
+        $sftp = @ssh2_sftp($session);
+        $source = $sftp === false ? false : @fopen('ssh2.sftp://' . (int)$sftp . $remotePath, 'rb');
+        $target = $source === false ? false : @fopen($temporary, 'wb');
+        if ($source === false || $target === false || stream_copy_to_stream($source, $target, SENTINEL_MAX_EVENT_BYTES + 1) === false) throw new RuntimeException('Could not download ' . basename($remotePath) . ' from the game server.');
+        fclose($source);
+        fclose($target);
+        return;
+    }
+    $ftp = $provider === 'generic-ftps' && function_exists('ftp_ssl_connect')
+        ? @ftp_ssl_connect((string)$connection['host'], (int)$connection['port'], 20)
+        : @ftp_connect((string)$connection['host'], (int)$connection['port'], 20);
+    if ($ftp === false || !@ftp_login($ftp, (string)$connection['username'], (string)$connection['password'])) throw new RuntimeException('Could not authenticate to game-server file storage.');
+    try {
+        @ftp_pasv($ftp, true);
+        $size = @ftp_size($ftp, $remotePath);
+        if ($size > SENTINEL_MAX_EVENT_BYTES) throw new RuntimeException('Remote ' . basename($remotePath) . ' exceeds the size limit.');
+        $target = @fopen($temporary, 'wb');
+        if ($target === false || !@ftp_fget($ftp, $target, $remotePath, FTP_BINARY)) throw new RuntimeException('Could not download ' . basename($remotePath) . ' from the game server.');
+        fclose($target);
+    } finally {
+        ftp_close($ftp);
+    }
+}
+
 function downloadEvents(array $connection, string $destination): void
 {
     $temporary = $destination . '.' . bin2hex(random_bytes(6)) . '.tmp';
-    $remotePath = remoteEventsPath($connection);
-    $provider = (string)$connection['provider'];
     try {
-        if ($provider === 'generic-sftp') {
-            if (!function_exists('ssh2_connect')) fail('SFTP is unavailable because PHP ssh2 is not installed.');
-            $session = @ssh2_connect((string)$connection['host'], (int)$connection['port']);
-            if ($session === false || !@ssh2_auth_password($session, (string)$connection['username'], (string)$connection['password'])) fail('Could not authenticate to game-server SFTP storage.');
-            $sftp = @ssh2_sftp($session);
-            $source = $sftp === false ? false : @fopen('ssh2.sftp://' . (int)$sftp . $remotePath, 'rb');
-            $target = $source === false ? false : @fopen($temporary, 'wb');
-            if ($source === false || $target === false || stream_copy_to_stream($source, $target, SENTINEL_MAX_EVENT_BYTES + 1) === false) fail('Could not download server events file.');
-            fclose($source);
-            fclose($target);
-        } else {
-            $ftp = $provider === 'generic-ftps' && function_exists('ftp_ssl_connect')
-                ? @ftp_ssl_connect((string)$connection['host'], (int)$connection['port'], 20)
-                : @ftp_connect((string)$connection['host'], (int)$connection['port'], 20);
-            if ($ftp === false || !@ftp_login($ftp, (string)$connection['username'], (string)$connection['password'])) fail('Could not authenticate to game-server file storage.');
-            try {
-                @ftp_pasv($ftp, true);
-                $size = @ftp_size($ftp, $remotePath);
-                if ($size > SENTINEL_MAX_EVENT_BYTES) fail('Remote events file exceeds the size limit.');
-                $target = @fopen($temporary, 'wb');
-                if ($target === false || !@ftp_fget($ftp, $target, $remotePath, FTP_BINARY)) fail('Could not download server events file.');
-                fclose($target);
-            } finally {
-                ftp_close($ftp);
-            }
+        try {
+            fetchRemoteFile($connection, remoteEventsPath($connection), $temporary);
+        } catch (RuntimeException $e) {
+            fail($e->getMessage());
         }
         validateEventFile($temporary);
         if (!@rename($temporary, $destination)) fail('Could not publish the validated events file.');
         @chmod($destination, 0600);
+    } finally {
+        if (is_file($temporary)) @unlink($temporary);
+    }
+}
+
+// Block 1: assets.json sits next to events.json. Mods before 0.11 (or with
+// asset_capture_v1_enabled off) do not write it, so a missing remote file is
+// not an error: the pull still ingests events and reports assets as skipped.
+function downloadAssets(array $connection, string $destination): bool
+{
+    $temporary = $destination . '.' . bin2hex(random_bytes(6)) . '.tmp';
+    try {
+        fetchRemoteFile($connection, rtrim((string)$connection['remotePath'], '/') . '/assets.json', $temporary);
+        if (!@rename($temporary, $destination)) return false;
+        @chmod($destination, 0600);
+        return true;
+    } catch (RuntimeException $e) {
+        return false;
     } finally {
         if (is_file($temporary)) @unlink($temporary);
     }
@@ -158,8 +186,22 @@ $eventDb = (string)getenv('SENTINEL_EVENT_DB');
 if ($eventDb === '') fail('The protected event database location is unavailable.');
 
 require_once $dashboardRoot . '/dashboard/event-engine/lib/EventIngestor.php';
+require_once $dashboardRoot . '/dashboard/event-engine/lib/AssetSnapshotIngestor.php';
 $source = sourcePath($dashboardRoot, $serverId);
-downloadEvents(loadConnection($dashboardRoot, $serverId), $source);
+$connection = loadConnection($dashboardRoot, $serverId);
+downloadEvents($connection, $source);
 $store = new SentinelEventStoreDb($eventDb, $dashboardRoot . '/dashboard/event-engine/migrations/001_events.sql');
 $result = (new SentinelEventIngestor($store))->ingestFile($serverId, $source);
+
+$assetsFile = dirname($source) . '/assets.json';
+$result['assets'] = 'skipped';
+if (downloadAssets($connection, $assetsFile)) {
+    try {
+        $result['assets'] = (new SentinelAssetSnapshotIngestor($store))->ingestFile($serverId, $assetsFile);
+    } catch (RuntimeException $e) {
+        $result['assets'] = 'invalid';
+    } catch (Throwable $e) {
+        $result['assets'] = 'error';
+    }
+}
 fwrite(STDOUT, json_encode($result, JSON_UNESCAPED_SLASHES) . PHP_EOL);

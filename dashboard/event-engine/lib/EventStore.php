@@ -74,6 +74,10 @@ final class SentinelEventStoreDb
         if (($kind !== 'base' && $kind !== 'vehicle') || $assetId === '') {
             return;
         }
+        // Block 1: positional-registry and runtime IDs are not stable identities.
+        if (self::isLegacyScope((string)($asset['identity_scope'] ?? ''))) {
+            return;
+        }
 
         $ownerStatus = strtoupper(trim((string)($asset['owner_status'] ?? 'UNKNOWN')));
         if (!in_array($ownerStatus, ['VERIFIED', 'ASSOCIATED', 'UNKNOWN'], true)) {
@@ -108,6 +112,48 @@ final class SentinelEventStoreDb
             'first_seen_at'=>$now, 'last_seen_at'=>$now, 'last_activity_at'=>$isActivity ? $now : null,
             'metadata_json'=>json_encode($asset, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}',
         ];
+        $this->upsertAsset($params);
+
+        $evidence = is_array($metadata['ownership_evidence'] ?? null) ? $metadata['ownership_evidence'] : null;
+        if ($evidence !== null) {
+            $this->pdo->prepare('INSERT OR IGNORE INTO intelligence_asset_evidence (
+                server_id, asset_id, source_event_id, player_id, player_name,
+                evidence_type, ownership_state, source, observed_at, details_json
+            ) VALUES (
+                :server_id, :asset_id, :source_event_id, :player_id, :player_name,
+                :evidence_type, :ownership_state, :source, :observed_at, :details_json
+            )')->execute([
+                'server_id'=>$event['server_id'], 'asset_id'=>$assetId,
+                'source_event_id'=>$event['source_event_id'],
+                'player_id'=>$this->nullable($evidence['player_id'] ?? $event['player_id'] ?? null),
+                'player_name'=>$this->nullable($evidence['player_name'] ?? $event['player_name'] ?? null),
+                'evidence_type'=>$this->nullable($evidence['type'] ?? null) ?? 'observed',
+                'ownership_state'=>$ownerStatus,
+                'source'=>$this->nullable($evidence['source'] ?? $asset['owner_source'] ?? null),
+                'observed_at'=>$now,
+                'details_json'=>json_encode($evidence, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}',
+            ]);
+        }
+
+        if ($isActivity) {
+            $this->pdo->prepare('INSERT OR IGNORE INTO intelligence_asset_activity (
+                server_id, asset_id, source_event_id, activity_type, player_id, player_name, occurred_at, details_json
+            ) VALUES (
+                :server_id, :asset_id, :source_event_id, :activity_type, :player_id, :player_name, :occurred_at, :details_json
+            )')->execute([
+                'server_id'=>$event['server_id'], 'asset_id'=>$assetId,
+                'source_event_id'=>$event['source_event_id'], 'activity_type'=>$event['event_type'],
+                'player_id'=>$this->nullable($event['player_id'] ?? null),
+                'player_name'=>$this->nullable($event['player_name'] ?? null),
+                'occurred_at'=>$now, 'details_json'=>$event['metadata_json'] ?: '{}',
+            ]);
+        }
+    }
+
+    // Shared upsert for events and snapshot rows: VERIFIED owners are never
+    // downgraded, and state/position follow the newest last_seen_at.
+    private function upsertAsset(array $params): void
+    {
         $sql = <<<SQL
 INSERT INTO intelligence_assets (
             server_id, asset_id, asset_kind, class_name, display_name,
@@ -159,41 +205,59 @@ INSERT INTO intelligence_assets (
                 THEN excluded.metadata_json ELSE intelligence_assets.metadata_json END
 SQL;
         $this->pdo->prepare($sql)->execute($params);
+    }
 
-        $evidence = is_array($metadata['ownership_evidence'] ?? null) ? $metadata['ownership_evidence'] : null;
-        if ($evidence !== null) {
-            $this->pdo->prepare('INSERT OR IGNORE INTO intelligence_asset_evidence (
-                server_id, asset_id, source_event_id, player_id, player_name,
-                evidence_type, ownership_state, source, observed_at, details_json
-            ) VALUES (
-                :server_id, :asset_id, :source_event_id, :player_id, :player_name,
-                :evidence_type, :ownership_state, :source, :observed_at, :details_json
-            )')->execute([
-                'server_id'=>$event['server_id'], 'asset_id'=>$assetId,
-                'source_event_id'=>$event['source_event_id'],
-                'player_id'=>$this->nullable($evidence['player_id'] ?? $event['player_id'] ?? null),
-                'player_name'=>$this->nullable($evidence['player_name'] ?? $event['player_name'] ?? null),
-                'evidence_type'=>$this->nullable($evidence['type'] ?? null) ?? 'observed',
-                'ownership_state'=>$ownerStatus,
-                'source'=>$this->nullable($evidence['source'] ?? $asset['owner_source'] ?? null),
-                'observed_at'=>$now,
-                'details_json'=>json_encode($evidence, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}',
-            ]);
-        }
+    public static function isLegacyScope(string $scope): bool
+    {
+        return in_array(strtoupper(trim($scope)), ['PERSISTED_SENTINEL_REGISTRY', 'SESSION_RUNTIME_OR_POSITIONAL'], true);
+    }
 
-        if ($isActivity) {
-            $this->pdo->prepare('INSERT OR IGNORE INTO intelligence_asset_activity (
-                server_id, asset_id, source_event_id, activity_type, player_id, player_name, occurred_at, details_json
-            ) VALUES (
-                :server_id, :asset_id, :source_event_id, :activity_type, :player_id, :player_name, :occurred_at, :details_json
-            )')->execute([
-                'server_id'=>$event['server_id'], 'asset_id'=>$assetId,
-                'source_event_id'=>$event['source_event_id'], 'activity_type'=>$event['event_type'],
-                'player_id'=>$this->nullable($event['player_id'] ?? null),
-                'player_name'=>$this->nullable($event['player_name'] ?? null),
-                'occurred_at'=>$now, 'details_json'=>$event['metadata_json'] ?: '{}',
-            ]);
+    /**
+     * One row of assets.json (Block 1). A snapshot proves the asset exists, not
+     * that anyone used it, so last_activity_at is never set from here.
+     */
+    public function projectAssetSnapshotRow(string $serverId, array $asset, string $observedAtUtc): void
+    {
+        $kind = strtolower(trim((string)($asset['kind'] ?? '')));
+        $assetId = trim((string)($asset['id'] ?? ''));
+        if (($kind !== 'base' && $kind !== 'vehicle') || $assetId === '' || self::isLegacyScope((string)($asset['identity_scope'] ?? ''))) {
+            return;
         }
+        $ownerStatus = strtoupper(trim((string)($asset['owner_status'] ?? 'UNKNOWN')));
+        if (!in_array($ownerStatus, ['VERIFIED', 'ASSOCIATED', 'UNKNOWN'], true)) {
+            $ownerStatus = 'UNKNOWN';
+        }
+        $position = is_array($asset['position'] ?? null) ? $asset['position'] : [];
+        $this->upsertAsset([
+            'server_id'=>$serverId, 'asset_id'=>$assetId, 'asset_kind'=>$kind,
+            'class_name'=>$this->nullable($asset['class_name'] ?? null),
+            'display_name'=>$this->nullable($asset['display_name'] ?? null),
+            'owner_status'=>$ownerStatus,
+            'owner_player_id'=>$this->nullable($asset['owner_player_id'] ?? null),
+            'owner_player_name'=>$this->nullable($asset['owner_player_name'] ?? null),
+            'owner_source'=>$this->nullable($asset['owner_source'] ?? null),
+            'state'=>$this->nullable($asset['state'] ?? null),
+            'x'=>isset($position['x']) ? (float)$position['x'] : null,
+            'y'=>isset($position['y']) ? (float)$position['y'] : null,
+            'z'=>isset($position['z']) ? (float)$position['z'] : null,
+            'first_seen_at'=>$observedAtUtc, 'last_seen_at'=>$observedAtUtc, 'last_activity_at'=>null,
+            'metadata_json'=>json_encode($asset, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}',
+        ]);
+    }
+
+    /**
+     * Explicit departure reported by the mod. Absence from a snapshot is never
+     * treated as a departure; only this call changes state to gone.
+     */
+    public function markAssetDeparted(string $serverId, string $assetId, string $state, string $atUtc): void
+    {
+        if (!in_array($state, ['destroyed', 'stored', 'removed'], true) || trim($assetId) === '') {
+            return;
+        }
+        $this->pdo->prepare('UPDATE intelligence_assets
+            SET state=:state, last_seen_at=MAX(last_seen_at, :at)
+            WHERE server_id=:server_id AND asset_id=:asset_id AND last_seen_at <= :at')
+            ->execute(['state'=>$state, 'at'=>$atUtc, 'server_id'=>$serverId, 'asset_id'=>$assetId]);
     }
 
     /**
