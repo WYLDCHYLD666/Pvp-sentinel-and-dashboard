@@ -370,6 +370,7 @@ class SentinelAssetIndex
         {
             Recluster();
         }
+        SentinelAssetOwnership.RefreshAll();
 
         string countLine = " asset index vehicles=" + vehicleCount.ToString() + " bases=" + s_BaseRecords.Count().ToString();
         if (countLine != s_LastCountLine)

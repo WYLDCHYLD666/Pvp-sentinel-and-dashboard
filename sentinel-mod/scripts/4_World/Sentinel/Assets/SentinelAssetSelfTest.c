@@ -21,6 +21,9 @@ class SentinelAssetSelfTest
 
         Check("scope_from_prefix", SentinelAssetIdentity.ScopeForId("base:anchor:1-2-3-4") == "BASE_ANCHOR" && SentinelAssetIdentity.ScopeForId("vehicle:x:abc") == "EXPANSION_VEHICLE");
 
+        Check("owner_change_detected", SentinelAssetOwnership.OwnerChanged("UNKNOWN", "", "VERIFIED", "76561198000000000"));
+        Check("owner_same_no_event", !SentinelAssetOwnership.OwnerChanged("VERIFIED", "a", "VERIFIED", "a"));
+
         Check("shutdown_delete_ignored", SentinelAssetIndex.NextStateOnDelete(true, false, false) == "");
         Check("store_beats_remove", SentinelAssetIndex.NextStateOnDelete(false, true, false) == "stored");
         Check("plain_delete_removed", SentinelAssetIndex.NextStateOnDelete(false, false, false) == "removed");

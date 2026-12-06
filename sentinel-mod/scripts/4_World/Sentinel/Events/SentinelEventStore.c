@@ -328,7 +328,21 @@ class SentinelEventStore
             return;
         }
 
-        string assetId = BuildRuntimeAssetId(asset, assetKind);
+        // Only stable index IDs; runtime IDs change every restart.
+        string assetId = "";
+        SentinelAssetRecord indexed = SentinelAssetIndex.VehicleRecordOf(EntityAI.Cast(asset));
+        if (indexed)
+        {
+            assetId = indexed.id;
+        }
+        else
+        {
+            assetId = SentinelAssetIndex.BaseIdOfObject(EntityAI.Cast(asset));
+        }
+        if (assetId == "")
+        {
+            return;
+        }
         AddAssetEvent(assetKind + "_owner_verified", ownerName, ownerId, asset.GetPosition(), assetId, assetKind, asset.GetType(), "OBSERVED", "VERIFIED", ownerId, ownerName, ownerSource, "provider_owner_api", "provider_owner");
     }
 
