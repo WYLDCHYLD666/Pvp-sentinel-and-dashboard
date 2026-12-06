@@ -16,7 +16,20 @@ class SentinelLogger
         }
 
         SentinelEventStore.Init();
-        SentinelAssetObserver.Start();
+        SentinelAssetIntelligenceConfig assetConfig = SentinelAssetIntelligenceSettings.Get();
+        if (assetConfig.self_test_on_start)
+        {
+            int selfTestFailures = SentinelAssetSelfTest.Run();
+            Print(SentinelConstants.LOG_PREFIX + " SELFTEST DONE failures=" + selfTestFailures.ToString());
+        }
+        if (assetConfig.asset_capture_v1_enabled)
+        {
+            SentinelAssetIndex.Start();
+        }
+        else
+        {
+            SentinelAssetObserver.Start();
+        }
         SentinelBuildInfo.Write();
         SentinelStatusExporter.Write("SAFE", 0, false);
         WriteEmptyPlayers();

@@ -9,6 +9,14 @@ class SentinelAssetIntelligenceConfig
     int recently_active_within_seconds = 259200;
     int inactive_within_seconds = 604800;
     int raid_inactivity_seconds = 900;
+
+    // Block 1 (v0.11): lifecycle index instead of the radius scan. Off by default;
+    // when false the v0.10.1 observer/registry path runs unchanged.
+    bool asset_capture_v1_enabled = false;
+    bool self_test_on_start = false;
+    int snapshot_interval_ms = 60000;
+    int snapshot_settle_seconds = 120;
+    int damage_aggregate_ms = 30000;
 }
 
 class SentinelAssetIntelligenceSettings
@@ -30,6 +38,11 @@ class SentinelAssetIntelligenceSettings
             {
                 Print(SentinelConstants.LOG_PREFIX + " asset intelligence config load failed: " + error);
                 s_Config = new SentinelAssetIntelligenceConfig();
+            }
+            else if (!SentinelJsonFileLoader<SentinelAssetIntelligenceConfig>.SaveFile(SentinelConstants.ASSET_INTELLIGENCE_CONFIG_FILE, s_Config, error))
+            {
+                // Re-save so keys added in newer versions appear with their defaults.
+                Print(SentinelConstants.LOG_PREFIX + " asset intelligence config save failed: " + error);
             }
         }
         else if (!SentinelJsonFileLoader<SentinelAssetIntelligenceConfig>.SaveFile(SentinelConstants.ASSET_INTELLIGENCE_CONFIG_FILE, s_Config, error))
