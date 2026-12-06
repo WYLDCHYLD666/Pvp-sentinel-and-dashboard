@@ -653,6 +653,11 @@ class SentinelEventStore
         }
     }
 
+    static string UtcTimestamp()
+    {
+        return BuildUtcTimestamp();
+    }
+
     private static string BuildUtcTimestamp()
     {
         int year;

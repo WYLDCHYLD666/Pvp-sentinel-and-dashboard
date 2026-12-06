@@ -77,6 +77,7 @@ class SentinelAssetIndex
     {
         ResolvePending();
         SentinelDamageAggregator.FlushDue(GetGame().GetTime());
+        SentinelAssetSnapshot.Write();
     }
 
     // ---- lifecycle entry points -------------------------------------------
@@ -329,6 +330,15 @@ class SentinelAssetIndex
             return rec;
         }
         return null;
+    }
+
+    // Put back departures whose snapshot write failed.
+    static void RestoreDeparted(array<ref SentinelAssetRecord> records)
+    {
+        foreach (SentinelAssetRecord rec : records)
+        {
+            s_Departed.Insert(rec);
+        }
     }
 
     static CarScript VehicleOf(SentinelAssetRecord rec)
