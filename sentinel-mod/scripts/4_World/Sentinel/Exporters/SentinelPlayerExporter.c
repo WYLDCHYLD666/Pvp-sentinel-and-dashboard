@@ -12,8 +12,20 @@ class SentinelPlayerExporter
             return;
         }
 
+        int eligiblePlayerCount = 0;
+        foreach (Man countMan : players)
+        {
+            PlayerBase countPlayer = PlayerBase.Cast(countMan);
+            if (!countPlayer || !countPlayer.GetIdentity() || SentinelSessionManager.IsPlayerDisconnecting(countPlayer.GetIdentity().GetId()))
+            {
+                continue;
+            }
+
+            eligiblePlayerCount++;
+        }
+
         FPrintln(file, "{");
-        FPrintln(file, "  \"count\": " + players.Count().ToString() + ",");
+        FPrintln(file, "  \"count\": " + eligiblePlayerCount.ToString() + ",");
         FPrintln(file, "  \"players\": [");
 
         int writtenPlayers = 0;
@@ -35,6 +47,11 @@ class SentinelPlayerExporter
             }
 
             string playerId = identity.GetId();
+            if (SentinelSessionManager.IsPlayerDisconnecting(playerId))
+            {
+                continue;
+            }
+
             int onlineTime = SentinelSessionManager.GetOnlineTime(playerId);
 
             if (writtenPlayers > 0)

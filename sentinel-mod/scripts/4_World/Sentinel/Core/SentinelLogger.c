@@ -16,6 +16,7 @@ class SentinelLogger
         }
 
         SentinelEventStore.Init();
+        SentinelAssetObserver.Start();
         SentinelBuildInfo.Write();
         SentinelStatusExporter.Write("SAFE", 0, false);
         WriteEmptyPlayers();

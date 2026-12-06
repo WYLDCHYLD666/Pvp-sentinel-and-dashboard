@@ -105,7 +105,7 @@ class SentinelPvPZoneManager
         ref SentinelZoneContract contractData;
         contractData = new SentinelZoneContract();
 
-        JsonFileLoader<SentinelZoneContract>.JsonLoadFile(SentinelConstants.ZONES_FILE, contractData);
+        SentinelJsonFileLoader<SentinelZoneContract>.JsonLoadFile(SentinelConstants.ZONES_FILE, contractData);
 
         if (!contractData)
         {
@@ -239,7 +239,7 @@ class SentinelPvPZoneManager
     {
         ref array<ref SentinelLegacyZoneDefinition> legacyZones = new array<ref SentinelLegacyZoneDefinition>();
 
-        JsonFileLoader<array<ref SentinelLegacyZoneDefinition>>.JsonLoadFile(SentinelConstants.ZONES_FILE, legacyZones);
+        SentinelJsonFileLoader<array<ref SentinelLegacyZoneDefinition>>.JsonLoadFile(SentinelConstants.ZONES_FILE, legacyZones);
 
         if (!legacyZones || legacyZones.Count() == 0)
         {
@@ -317,6 +317,24 @@ class SentinelPvPZoneManager
         }
 
         return winner;
+    }
+
+    SentinelZoneDefinition FindZoneById(string zoneId)
+    {
+        if (zoneId == "")
+        {
+            return null;
+        }
+
+        foreach (SentinelZoneDefinition zone : m_Zones)
+        {
+            if (zone && zone.id == zoneId)
+            {
+                return zone;
+            }
+        }
+
+        return null;
     }
 
     bool ContainsPosition(SentinelZoneDefinition zone, vector position)
@@ -534,13 +552,143 @@ class SentinelPvPZoneManager
         if (previousZoneId != "")
         {
             Print(SentinelConstants.LOG_PREFIX + " player " + playerName + " left zone " + previousZoneId);
+
+            SentinelZoneDefinition previousZone = FindZoneById(previousZoneId);
+            if (previousZone)
+            {
+                SentinelEventStore.RecordZoneTransition("zone_exit", player, previousZone.id, previousZone.name, previousZone.type, previousZone.priority, player.GetPosition());
+            }
+            else
+            {
+                // The contract may have removed the previous winning zone between
+                // scans. Preserve the stable ID so the genuine exit is not lost.
+                SentinelEventStore.RecordZoneTransition("zone_exit", player, previousZoneId, "", "", 0, player.GetPosition());
+            }
         }
 
         if (currentZone)
         {
             Print(SentinelConstants.LOG_PREFIX + " player " + playerName + " entered zone " + currentZone.id + " (" + currentZone.name + ")");
+            SentinelEventStore.RecordZoneTransition("zone_enter", player, currentZone.id, currentZone.name, currentZone.type, currentZone.priority, player.GetPosition());
         }
+
+#ifdef SentinelUI
+        SentinelUINotifyZoneChange(player, currentZone);
+#endif
     }
+
+#ifdef SentinelUI
+    // ---- SentinelUI bridge (compiled only when the SentinelUI mod is loaded on this server) ----
+
+    protected void SentinelUINotifyZoneChange(PlayerBase player, SentinelZoneDefinition currentZone)
+    {
+        if (!player || !player.GetIdentity())
+        {
+            return;
+        }
+
+        int kind = SentinelUIZoneProtocol.KIND_LEAVE_PVP;
+        string zoneName = "";
+        string zoneType = "safe";
+
+        if (currentZone)
+        {
+            zoneName = currentZone.name;
+            zoneType = currentZone.type;
+
+            if (currentZone.type == "pvp")
+            {
+                kind = SentinelUIZoneProtocol.KIND_ENTER_PVP;
+            }
+        }
+
+        Param3<int, string, string> payload = new Param3<int, string, string>(kind, zoneName, zoneType);
+        GetGame().RPCSingleParam(player, SentinelUIZoneProtocol.RPC_ZONE_WARNING, payload, true, player.GetIdentity());
+
+        Print(SentinelConstants.LOG_PREFIX + " SentinelUI zone update sent kind=" + kind.ToString() + " zone=" + zoneName + " type=" + zoneType + " player=" + player.GetIdentity().GetName());
+    }
+
+    protected bool SentinelUIIsMapZone(SentinelZoneDefinition zone)
+    {
+        if (!zone || !zone.enabled)
+        {
+            return false;
+        }
+
+        return zone.shape == "circle" || zone.shape == "polygon";
+    }
+
+    void SentinelUISendMapZones(PlayerBase player)
+    {
+        if (!player || !player.GetIdentity())
+        {
+            return;
+        }
+
+        int zoneCount = 0;
+
+        if (m_Zones)
+        {
+            foreach (SentinelZoneDefinition countZone : m_Zones)
+            {
+                if (SentinelUIIsMapZone(countZone))
+                {
+                    zoneCount++;
+                }
+            }
+        }
+
+        int revision = GetLoadedRevision();
+        ScriptRPC headerRpc = new ScriptRPC();
+        headerRpc.Write(SentinelUIZoneProtocol.MAP_PROTOCOL_VERSION);
+        headerRpc.Write(revision);
+        headerRpc.Write(zoneCount);
+        headerRpc.Send(player, SentinelUIZoneProtocol.RPC_MAP_ZONE_HEADER, true, player.GetIdentity());
+
+        if (!m_Zones)
+        {
+            return;
+        }
+
+        foreach (SentinelZoneDefinition zone : m_Zones)
+        {
+            if (!SentinelUIIsMapZone(zone))
+            {
+                continue;
+            }
+
+            ref array<float> coordinates = new array<float>();
+
+            if (zone.shape == "circle")
+            {
+                coordinates.Insert(zone.centre[0]);
+                coordinates.Insert(zone.centre[1]);
+            }
+            else
+            {
+                foreach (array<float> point : zone.points)
+                {
+                    coordinates.Insert(point[0]);
+                    coordinates.Insert(point[1]);
+                }
+            }
+
+            ScriptRPC zoneRpc = new ScriptRPC();
+            zoneRpc.Write(SentinelUIZoneProtocol.MAP_PROTOCOL_VERSION);
+            zoneRpc.Write(revision);
+            zoneRpc.Write(zone.id);
+            zoneRpc.Write(zone.name);
+            zoneRpc.Write(zone.type);
+            zoneRpc.Write(zone.shape);
+            zoneRpc.Write(zone.priority);
+            zoneRpc.Write(zone.radius);
+            zoneRpc.Write(coordinates);
+            zoneRpc.Send(player, SentinelUIZoneProtocol.RPC_MAP_ZONE_DATA, true, player.GetIdentity());
+        }
+
+        Print(SentinelConstants.LOG_PREFIX + " SentinelUI map zones sent revision=" + revision.ToString() + " count=" + zoneCount.ToString() + " player=" + player.GetIdentity().GetName());
+    }
+#endif
 
     protected void EnsureDefaultZonesFile()
     {
@@ -558,7 +706,7 @@ class SentinelPvPZoneManager
         defaultContract.generated_at = "";
         defaultContract.content_hash = "default";
 
-        JsonFileLoader<SentinelZoneContract>.JsonSaveFile(SentinelConstants.ZONES_FILE, defaultContract);
+        SentinelJsonFileLoader<SentinelZoneContract>.JsonSaveFile(SentinelConstants.ZONES_FILE, defaultContract);
 
         if (!FileExist(SentinelConstants.ZONES_FILE))
         {

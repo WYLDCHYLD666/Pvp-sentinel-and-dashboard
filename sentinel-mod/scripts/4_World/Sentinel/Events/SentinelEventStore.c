@@ -14,6 +14,22 @@ class SentinelEventStore
     private static ref array<float> s_EventDistances = new array<float>();
     private static ref array<vector> s_EventKillerPositions = new array<vector>();
     private static ref array<vector> s_EventVictimPositions = new array<vector>();
+    private static ref array<string> s_EventZoneIds = new array<string>();
+    private static ref array<string> s_EventZoneNames = new array<string>();
+    private static ref array<string> s_EventZoneTypes = new array<string>();
+    private static ref array<int> s_EventZonePriorities = new array<int>();
+    private static ref array<string> s_EventRuleIds = new array<string>();
+    private static ref array<string> s_EventReasons = new array<string>();
+    private static ref array<int> s_EventWarningCounts = new array<int>();
+    private static ref array<string> s_EventAssetIds = new array<string>();
+    private static ref array<string> s_EventAssetKinds = new array<string>();
+    private static ref array<string> s_EventAssetClasses = new array<string>();
+    private static ref array<string> s_EventAssetStates = new array<string>();
+    private static ref array<string> s_EventAssetOwnerStates = new array<string>();
+    private static ref array<string> s_EventAssetOwnerIds = new array<string>();
+    private static ref array<string> s_EventAssetOwnerNames = new array<string>();
+    private static ref array<string> s_EventAssetOwnerSources = new array<string>();
+    private static ref map<string, bool> s_ObservedAssetIds = new map<string, bool>();
     private static bool s_HasBaseline = false;
     private static int s_NextSequence = 1;
     private static string s_SessionId = "";
@@ -34,11 +50,30 @@ class SentinelEventStore
         s_EventDistances.Clear();
         s_EventKillerPositions.Clear();
         s_EventVictimPositions.Clear();
-        s_HasBaseline = false;
+        s_EventZoneIds.Clear();
+        s_EventZoneNames.Clear();
+        s_EventZoneTypes.Clear();
+        s_EventZonePriorities.Clear();
+        s_EventRuleIds.Clear();
+        s_EventReasons.Clear();
+        s_EventWarningCounts.Clear();
+        s_EventAssetIds.Clear();
+        s_EventAssetKinds.Clear();
+        s_EventAssetClasses.Clear();
+        s_EventAssetStates.Clear();
+        s_EventAssetOwnerStates.Clear();
+        s_EventAssetOwnerIds.Clear();
+        s_EventAssetOwnerNames.Clear();
+        s_EventAssetOwnerSources.Clear();
+        s_ObservedAssetIds.Clear();
+        // Init runs before the repeating player scan starts. Treat the known
+        // empty set as the baseline so players present on the first scan emit
+        // player_connected instead of being silently absorbed into it.
+        s_HasBaseline = true;
         s_NextSequence = 1;
-        s_SessionId = BuildUtcTimestamp();
+        s_SessionId = BuildUtcTimestamp() + "-" + Math.RandomInt(100000, 999999).ToString();
 
-        WriteEventsFile();
+        AddSystemEvent("server_started", "Sentinel server telemetry initialized");
         Print(SentinelConstants.LOG_PREFIX + " event store initialized session=" + s_SessionId);
     }
 
@@ -70,7 +105,7 @@ class SentinelEventStore
             string playerId = identity.GetId();
             string playerName = identity.GetName();
 
-            if (playerId == "")
+            if (playerId == "" || SentinelSessionManager.IsPlayerDisconnecting(playerId))
             {
                 continue;
             }
@@ -213,6 +248,148 @@ class SentinelEventStore
         AddKillEvent(victimName, victimId, killerName, killerId, "", "", "player", distanceMetres, killerPosition, victimPosition);
     }
 
+    static void RecordZoneTransition(string eventType, PlayerBase player, string zoneId, string zoneName, string zoneType, int zonePriority, vector position)
+    {
+        if ((eventType != "zone_enter" && eventType != "zone_exit") || !player || !player.GetIdentity())
+        {
+            return;
+        }
+
+        PlayerIdentity identity = player.GetIdentity();
+        AddContextEvent(eventType, identity.GetName(), identity.GetId(), position, zoneId, zoneName, zoneType, zonePriority, "zone:" + zoneType, 0, "Effective zone changed");
+    }
+
+    static void RecordRuleAction(string eventType, PlayerBase player, string zoneId, string zoneName, string zoneType, int zonePriority, string ruleId, int warningCount, string reason)
+    {
+        if ((eventType != "rule_warning_1" && eventType != "rule_warning_2" && eventType != "rule_kick") || !player || !player.GetIdentity())
+        {
+            return;
+        }
+
+        PlayerIdentity identity = player.GetIdentity();
+        AddContextEvent(eventType, identity.GetName(), identity.GetId(), player.GetPosition(), zoneId, zoneName, zoneType, zonePriority, ruleId, warningCount, reason);
+    }
+
+    static void RecordPurgeEvent(string eventType, string eventName, int secondsRemaining = 0)
+    {
+        if (eventType != "purge_warning" && eventType != "purge_started" && eventType != "purge_ended")
+        {
+            return;
+        }
+
+        AddContextEvent(eventType, "", "", "0 0 0", "", "", "", 0, "purge", secondsRemaining, eventName);
+    }
+
+    // Native DayZ does not expose durable ownership for vanilla assets. This
+    // records only a session-scoped world observation and labels ownership as
+    // UNKNOWN. Optional provider adapters may later call RecordAssetOwnerVerified.
+    static void RecordAssetObserved(Object asset, string assetKind, PlayerBase observer = null)
+    {
+        if (!asset || (assetKind != "base" && assetKind != "vehicle"))
+        {
+            return;
+        }
+
+        RecordAssetObservedById(BuildRuntimeAssetId(asset, assetKind), assetKind, asset.GetType(), asset.GetPosition(), observer);
+    }
+
+    static void RecordAssetObservedById(string assetId, string assetKind, string assetClass, vector position, PlayerBase observer = null)
+    {
+        if (assetId == "" || (assetKind != "base" && assetKind != "vehicle"))
+        {
+            return;
+        }
+
+        if (s_ObservedAssetIds.Contains(assetId))
+        {
+            return;
+        }
+
+        s_ObservedAssetIds.Insert(assetId, true);
+
+        string observerName = "";
+        string observerId = "";
+        if (observer && observer.GetIdentity())
+        {
+            observerName = observer.GetIdentity().GetName();
+            observerId = observer.GetIdentity().GetId();
+        }
+
+        AddAssetEvent(assetKind + "_observed", observerName, observerId, position, assetId, assetKind, assetClass, "OBSERVED", "UNKNOWN", "", "", "", "server_world_observation", "world_observation");
+    }
+
+    // Reserved for optional integration adapters that have an authoritative
+    // ownership API (for example Expansion). Never call this with an inferred
+    // or proximity-based owner.
+    static void RecordAssetOwnerVerified(Object asset, string assetKind, string ownerId, string ownerName, string ownerSource)
+    {
+        if (!asset || (assetKind != "base" && assetKind != "vehicle") || ownerId == "" || ownerSource == "")
+        {
+            return;
+        }
+
+        string assetId = BuildRuntimeAssetId(asset, assetKind);
+        AddAssetEvent(assetKind + "_owner_verified", ownerName, ownerId, asset.GetPosition(), assetId, assetKind, asset.GetType(), "OBSERVED", "VERIFIED", ownerId, ownerName, ownerSource, "provider_owner_api", "provider_owner");
+    }
+
+    static void RecordVehicleActivity(CarScript vehicle, string eventType, PlayerBase player = null)
+    {
+        if (!vehicle || (eventType != "vehicle_engine_started" && eventType != "vehicle_engine_stopped" && eventType != "vehicle_damaged"))
+        {
+            return;
+        }
+
+        string playerName = "";
+        string playerId = "";
+        if (player && player.GetIdentity())
+        {
+            playerName = player.GetIdentity().GetName();
+            playerId = player.GetIdentity().GetId();
+        }
+
+        SentinelAssetIntelligenceConfig config = SentinelAssetIntelligenceSettings.Get();
+        string assetId = SentinelAssetRegistry.Resolve("vehicle", vehicle.GetType(), vehicle.GetPosition(), config.vehicle_id_match_radius_metres);
+        AddAssetEvent(eventType, playerName, playerId, vehicle.GetPosition(), assetId, "vehicle", vehicle.GetType(), "ACTIVE", "UNKNOWN", "", "", "", "vehicle_native_hook", "vehicle_activity");
+        SentinelAssetRegistry.Flush();
+    }
+
+    static void RecordBaseActivity(BaseBuildingBase baseObject, string eventType, PlayerBase player = null)
+    {
+        if (!baseObject || eventType != "base_damage")
+        {
+            return;
+        }
+
+        string playerName = "";
+        string playerId = "";
+        if (player && player.GetIdentity())
+        {
+            playerName = player.GetIdentity().GetName();
+            playerId = player.GetIdentity().GetId();
+        }
+
+        SentinelAssetIntelligenceConfig config = SentinelAssetIntelligenceSettings.Get();
+        string assetId = SentinelAssetRegistry.Resolve("base", "base_cluster", baseObject.GetPosition(), config.base_id_match_radius_metres);
+        AddAssetEvent(eventType, playerName, playerId, baseObject.GetPosition(), assetId, "base", "base_cluster", "OBSERVED", "UNKNOWN", "", "", "", "base_native_hook", "base_damage");
+        SentinelAssetRegistry.Flush();
+    }
+
+    private static string BuildRuntimeAssetId(Object asset, string assetKind)
+    {
+        int entityId = asset.GetID();
+        if (entityId > 0)
+        {
+            return assetKind + ":runtime:" + s_SessionId + ":" + entityId.ToString();
+        }
+
+        // Some engine-created objects do not expose a non-zero script ID.
+        // Fall back to a coarse positional observation key, never a durable ID.
+        vector position = asset.GetPosition();
+        float x = position[0];
+        float z = position[2];
+        return assetKind + ":positional:" + s_SessionId + ":" + asset.GetType() + ":" + x.ToString() + ":" + z.ToString();
+    }
+
     private static void AddEvent(string eventType, string playerName, string playerId)
     {
         s_EventSequences.Insert(s_NextSequence);
@@ -228,6 +405,7 @@ class SentinelEventStore
         s_EventDistances.Insert(0.0);
         s_EventKillerPositions.Insert("0 0 0");
         s_EventVictimPositions.Insert("0 0 0");
+        InsertEmptyContext();
         s_NextSequence++;
 
         EnforceRetentionLimit();
@@ -251,6 +429,7 @@ class SentinelEventStore
         s_EventDistances.Insert(0.0);
         s_EventKillerPositions.Insert("0 0 0");
         s_EventVictimPositions.Insert(victimPosition);
+        InsertEmptyContext();
         s_NextSequence++;
 
         EnforceRetentionLimit();
@@ -274,12 +453,103 @@ class SentinelEventStore
         s_EventDistances.Insert(distanceMetres);
         s_EventKillerPositions.Insert(killerPosition);
         s_EventVictimPositions.Insert(victimPosition);
+        InsertEmptyContext();
         s_NextSequence++;
 
         EnforceRetentionLimit();
         WriteEventsFile();
 
         Print(SentinelConstants.LOG_PREFIX + " player_killed = " + killerName + " (" + killerId + ") -> " + victimName + " (" + victimId + ") weapon=" + weaponClass + " distance_m=" + distanceMetres.ToString());
+    }
+
+    private static void AddSystemEvent(string eventType, string reason)
+    {
+        AddContextEvent(eventType, "", "", "0 0 0", "", "", "", 0, "", 0, reason);
+    }
+
+    private static void AddContextEvent(string eventType, string playerName, string playerId, vector position, string zoneId, string zoneName, string zoneType, int zonePriority, string ruleId, int warningCount, string reason)
+    {
+        s_EventSequences.Insert(s_NextSequence);
+        s_EventTimestamps.Insert(BuildUtcTimestamp());
+        s_EventTypes.Insert(eventType);
+        s_EventPlayerNames.Insert(playerName);
+        s_EventPlayerIds.Insert(playerId);
+        s_EventKillerNames.Insert("");
+        s_EventKillerIds.Insert("");
+        s_EventWeaponClasses.Insert("");
+        s_EventWeaponDisplayNames.Insert("");
+        s_EventCauses.Insert("");
+        s_EventDistances.Insert(0.0);
+        s_EventKillerPositions.Insert("0 0 0");
+        s_EventVictimPositions.Insert(position);
+        s_EventZoneIds.Insert(zoneId);
+        s_EventZoneNames.Insert(zoneName);
+        s_EventZoneTypes.Insert(zoneType);
+        s_EventZonePriorities.Insert(zonePriority);
+        s_EventRuleIds.Insert(ruleId);
+        s_EventReasons.Insert(reason);
+        s_EventWarningCounts.Insert(warningCount);
+        InsertEmptyAsset();
+        s_NextSequence++;
+
+        EnforceRetentionLimit();
+        WriteEventsFile();
+        Print(SentinelConstants.LOG_PREFIX + " event " + eventType + " player=" + playerName + " zone=" + zoneId + " reason=" + reason);
+    }
+
+    private static void InsertEmptyContext()
+    {
+        s_EventZoneIds.Insert("");
+        s_EventZoneNames.Insert("");
+        s_EventZoneTypes.Insert("");
+        s_EventZonePriorities.Insert(0);
+        s_EventRuleIds.Insert("");
+        s_EventReasons.Insert("");
+        s_EventWarningCounts.Insert(0);
+        InsertEmptyAsset();
+    }
+
+    private static void AddAssetEvent(string eventType, string playerName, string playerId, vector position, string assetId, string assetKind, string assetClass, string assetState, string ownerState, string ownerId, string ownerName, string ownerSource, string evidenceSource, string evidenceType)
+    {
+        s_EventSequences.Insert(s_NextSequence);
+        s_EventTimestamps.Insert(BuildUtcTimestamp());
+        s_EventTypes.Insert(eventType);
+        s_EventPlayerNames.Insert(playerName);
+        s_EventPlayerIds.Insert(playerId);
+        s_EventKillerNames.Insert("");
+        s_EventKillerIds.Insert("");
+        s_EventWeaponClasses.Insert("");
+        s_EventWeaponDisplayNames.Insert("");
+        s_EventCauses.Insert("");
+        s_EventDistances.Insert(0.0);
+        s_EventKillerPositions.Insert("0 0 0");
+        s_EventVictimPositions.Insert(position);
+        InsertEmptyContext();
+        s_EventAssetIds.Set(s_EventAssetIds.Count() - 1, assetId);
+        s_EventAssetKinds.Set(s_EventAssetKinds.Count() - 1, assetKind);
+        s_EventAssetClasses.Set(s_EventAssetClasses.Count() - 1, assetClass);
+        s_EventAssetStates.Set(s_EventAssetStates.Count() - 1, assetState);
+        s_EventAssetOwnerStates.Set(s_EventAssetOwnerStates.Count() - 1, ownerState);
+        s_EventAssetOwnerIds.Set(s_EventAssetOwnerIds.Count() - 1, ownerId);
+        s_EventAssetOwnerNames.Set(s_EventAssetOwnerNames.Count() - 1, ownerName);
+        s_EventAssetOwnerSources.Set(s_EventAssetOwnerSources.Count() - 1, ownerSource + "|" + evidenceSource + "|" + evidenceType);
+        s_NextSequence++;
+
+        EnforceRetentionLimit();
+        WriteEventsFile();
+        Print(SentinelConstants.LOG_PREFIX + " asset event " + eventType + " id=" + assetId + " owner_state=" + ownerState);
+    }
+
+    private static void InsertEmptyAsset()
+    {
+        s_EventAssetIds.Insert("");
+        s_EventAssetKinds.Insert("");
+        s_EventAssetClasses.Insert("");
+        s_EventAssetStates.Insert("");
+        s_EventAssetOwnerStates.Insert("");
+        s_EventAssetOwnerIds.Insert("");
+        s_EventAssetOwnerNames.Insert("");
+        s_EventAssetOwnerSources.Insert("");
     }
 
     private static void EnforceRetentionLimit()
@@ -299,6 +569,21 @@ class SentinelEventStore
             s_EventDistances.Remove(0);
             s_EventKillerPositions.Remove(0);
             s_EventVictimPositions.Remove(0);
+            s_EventZoneIds.Remove(0);
+            s_EventZoneNames.Remove(0);
+            s_EventZoneTypes.Remove(0);
+            s_EventZonePriorities.Remove(0);
+            s_EventRuleIds.Remove(0);
+            s_EventReasons.Remove(0);
+            s_EventWarningCounts.Remove(0);
+            s_EventAssetIds.Remove(0);
+            s_EventAssetKinds.Remove(0);
+            s_EventAssetClasses.Remove(0);
+            s_EventAssetStates.Remove(0);
+            s_EventAssetOwnerStates.Remove(0);
+            s_EventAssetOwnerIds.Remove(0);
+            s_EventAssetOwnerNames.Remove(0);
+            s_EventAssetOwnerSources.Remove(0);
         }
     }
 
@@ -330,6 +615,11 @@ class SentinelEventStore
     private static string BuildEventId(int sequence)
     {
         return s_SessionId + "-" + sequence.ToString();
+    }
+
+    private static string EscapeJson(string value)
+    {
+        return value;
     }
 
     private static void WritePosition(FileHandle file, string fieldName, vector position, bool trailingComma)
@@ -375,43 +665,118 @@ class SentinelEventStore
 
             FPrintln(file, "    {");
             FPrintln(file, "      \"event_id\": \"" + BuildEventId(s_EventSequences.Get(i)) + "\",");
+            FPrintln(file, "      \"source_event_id\": \"" + BuildEventId(s_EventSequences.Get(i)) + "\",");
+            FPrintln(file, "      \"session_id\": \"" + EscapeJson(s_SessionId) + "\",");
             FPrintln(file, "      \"sequence\": " + s_EventSequences.Get(i).ToString() + ",");
             FPrintln(file, "      \"timestamp\": \"" + s_EventTimestamps.Get(i) + "\",");
-            FPrintln(file, "      \"type\": \"" + s_EventTypes.Get(i) + "\",");
+            FPrintln(file, "      \"type\": \"" + EscapeJson(s_EventTypes.Get(i)) + "\",");
 
-            if (s_EventTypes.Get(i) == "player_killed")
+            if (s_EventAssetIds.Get(i) != "")
             {
-                FPrintln(file, "      \"cause\": \"" + s_EventCauses.Get(i) + "\",");
+                ref array<string> evidenceParts = new array<string>();
+                s_EventAssetOwnerSources.Get(i).Split("|", evidenceParts);
+                string ownerSource = "";
+                string evidenceSource = "server_world_observation";
+                if (evidenceParts.Count() > 0)
+                {
+                    ownerSource = evidenceParts.Get(0);
+                }
+                if (evidenceParts.Count() > 1)
+                {
+                    evidenceSource = evidenceParts.Get(1);
+                }
+
+                string evidenceType = "world_observation";
+                if (evidenceParts.Count() > 2 && evidenceParts.Get(2) != "")
+                {
+                    evidenceType = evidenceParts.Get(2);
+                }
+
+                FPrintln(file, "      \"player\": {");
+                FPrintln(file, "        \"name\": \"" + EscapeJson(s_EventPlayerNames.Get(i)) + "\",");
+                FPrintln(file, "        \"id\": \"" + EscapeJson(s_EventPlayerIds.Get(i)) + "\"");
+                FPrintln(file, "      },");
+                WritePosition(file, "position", s_EventVictimPositions.Get(i), true);
+                FPrintln(file, "      \"metadata\": {");
+                FPrintln(file, "        \"asset\": {");
+                FPrintln(file, "          \"id\": \"" + EscapeJson(s_EventAssetIds.Get(i)) + "\",");
+                FPrintln(file, "          \"kind\": \"" + EscapeJson(s_EventAssetKinds.Get(i)) + "\",");
+                FPrintln(file, "          \"class_name\": \"" + EscapeJson(s_EventAssetClasses.Get(i)) + "\",");
+                FPrintln(file, "          \"state\": \"" + EscapeJson(s_EventAssetStates.Get(i)) + "\",");
+                string identityScope = "SESSION_RUNTIME_OR_POSITIONAL";
+                if (s_EventAssetIds.Get(i).IndexOf("sentinel:") == 0)
+                {
+                    identityScope = "PERSISTED_SENTINEL_REGISTRY";
+                }
+                FPrintln(file, "          \"identity_scope\": \"" + identityScope + "\",");
+                FPrintln(file, "          \"owner_status\": \"" + EscapeJson(s_EventAssetOwnerStates.Get(i)) + "\",");
+                FPrintln(file, "          \"owner_player_id\": \"" + EscapeJson(s_EventAssetOwnerIds.Get(i)) + "\",");
+                FPrintln(file, "          \"owner_player_name\": \"" + EscapeJson(s_EventAssetOwnerNames.Get(i)) + "\",");
+                FPrintln(file, "          \"owner_source\": \"" + EscapeJson(ownerSource) + "\"");
+                FPrintln(file, "        },");
+                FPrintln(file, "        \"ownership_evidence\": {");
+                FPrintln(file, "          \"type\": \"" + evidenceType + "\",");
+                FPrintln(file, "          \"source\": \"" + EscapeJson(evidenceSource) + "\"");
+                FPrintln(file, "        }");
+                FPrintln(file, "      }");
+            }
+            else if (s_EventTypes.Get(i) == "player_killed")
+            {
+                FPrintln(file, "      \"cause\": \"" + EscapeJson(s_EventCauses.Get(i)) + "\",");
                 FPrintln(file, "      \"weapon\": {");
-                FPrintln(file, "        \"class\": \"" + s_EventWeaponClasses.Get(i) + "\",");
-                FPrintln(file, "        \"display_name\": \"" + s_EventWeaponDisplayNames.Get(i) + "\"");
+                FPrintln(file, "        \"class\": \"" + EscapeJson(s_EventWeaponClasses.Get(i)) + "\",");
+                FPrintln(file, "        \"display_name\": \"" + EscapeJson(s_EventWeaponDisplayNames.Get(i)) + "\"");
                 FPrintln(file, "      },");
                 FPrintln(file, "      \"distance_m\": " + s_EventDistances.Get(i).ToString() + ",");
                 FPrintln(file, "      \"killer\": {");
-                FPrintln(file, "        \"name\": \"" + s_EventKillerNames.Get(i) + "\",");
-                FPrintln(file, "        \"id\": \"" + s_EventKillerIds.Get(i) + "\"");
+                FPrintln(file, "        \"name\": \"" + EscapeJson(s_EventKillerNames.Get(i)) + "\",");
+                FPrintln(file, "        \"id\": \"" + EscapeJson(s_EventKillerIds.Get(i)) + "\"");
                 FPrintln(file, "      },");
                 FPrintln(file, "      \"victim\": {");
-                FPrintln(file, "        \"name\": \"" + s_EventPlayerNames.Get(i) + "\",");
-                FPrintln(file, "        \"id\": \"" + s_EventPlayerIds.Get(i) + "\"");
+                FPrintln(file, "        \"name\": \"" + EscapeJson(s_EventPlayerNames.Get(i)) + "\",");
+                FPrintln(file, "        \"id\": \"" + EscapeJson(s_EventPlayerIds.Get(i)) + "\"");
                 FPrintln(file, "      },");
                 WritePosition(file, "killer_position", s_EventKillerPositions.Get(i), true);
                 WritePosition(file, "victim_position", s_EventVictimPositions.Get(i), false);
             }
             else if (s_EventTypes.Get(i) == "player_died")
             {
-                FPrintln(file, "      \"cause\": \"" + s_EventCauses.Get(i) + "\",");
+                FPrintln(file, "      \"cause\": \"" + EscapeJson(s_EventCauses.Get(i)) + "\",");
                 FPrintln(file, "      \"player\": {");
-                FPrintln(file, "        \"name\": \"" + s_EventPlayerNames.Get(i) + "\",");
-                FPrintln(file, "        \"id\": \"" + s_EventPlayerIds.Get(i) + "\"");
+                FPrintln(file, "        \"name\": \"" + EscapeJson(s_EventPlayerNames.Get(i)) + "\",");
+                FPrintln(file, "        \"id\": \"" + EscapeJson(s_EventPlayerIds.Get(i)) + "\"");
                 FPrintln(file, "      },");
                 WritePosition(file, "victim_position", s_EventVictimPositions.Get(i), false);
+            }
+            else if (s_EventTypes.Get(i) == "zone_enter" || s_EventTypes.Get(i) == "zone_exit" || s_EventTypes.Get(i) == "rule_warning_1" || s_EventTypes.Get(i) == "rule_warning_2" || s_EventTypes.Get(i) == "rule_kick")
+            {
+                FPrintln(file, "      \"player\": {");
+                FPrintln(file, "        \"name\": \"" + EscapeJson(s_EventPlayerNames.Get(i)) + "\",");
+                FPrintln(file, "        \"id\": \"" + EscapeJson(s_EventPlayerIds.Get(i)) + "\"");
+                FPrintln(file, "      },");
+                WritePosition(file, "position", s_EventVictimPositions.Get(i), true);
+                FPrintln(file, "      \"zone\": {");
+                FPrintln(file, "        \"id\": \"" + EscapeJson(s_EventZoneIds.Get(i)) + "\",");
+                FPrintln(file, "        \"name\": \"" + EscapeJson(s_EventZoneNames.Get(i)) + "\",");
+                FPrintln(file, "        \"type\": \"" + EscapeJson(s_EventZoneTypes.Get(i)) + "\",");
+                FPrintln(file, "        \"priority\": " + s_EventZonePriorities.Get(i).ToString());
+                FPrintln(file, "      },");
+                FPrintln(file, "      \"rule_id\": \"" + EscapeJson(s_EventRuleIds.Get(i)) + "\",");
+                FPrintln(file, "      \"warning_count\": " + s_EventWarningCounts.Get(i).ToString() + ",");
+                FPrintln(file, "      \"reason\": \"" + EscapeJson(s_EventReasons.Get(i)) + "\"");
+            }
+            else if (s_EventTypes.Get(i) == "purge_warning" || s_EventTypes.Get(i) == "purge_started" || s_EventTypes.Get(i) == "purge_ended" || s_EventTypes.Get(i) == "server_started")
+            {
+                FPrintln(file, "      \"reason\": \"" + EscapeJson(s_EventReasons.Get(i)) + "\",");
+                FPrintln(file, "      \"metadata\": {");
+                FPrintln(file, "        \"seconds_remaining\": " + s_EventWarningCounts.Get(i).ToString());
+                FPrintln(file, "      }");
             }
             else
             {
                 FPrintln(file, "      \"player\": {");
-                FPrintln(file, "        \"name\": \"" + s_EventPlayerNames.Get(i) + "\",");
-                FPrintln(file, "        \"id\": \"" + s_EventPlayerIds.Get(i) + "\"");
+                FPrintln(file, "        \"name\": \"" + EscapeJson(s_EventPlayerNames.Get(i)) + "\",");
+                FPrintln(file, "        \"id\": \"" + EscapeJson(s_EventPlayerIds.Get(i)) + "\"");
                 FPrintln(file, "      }");
             }
 

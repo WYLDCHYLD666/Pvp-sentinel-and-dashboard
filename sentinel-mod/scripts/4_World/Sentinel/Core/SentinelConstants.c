@@ -8,6 +8,8 @@ class SentinelConstants
     static const string EVENTS_FILE = "$profile:Sentinel/events.json";
     static const string ZONES_FILE = "$profile:Sentinel/zones.json";
     static const string PLAYERS_FILE = "$profile:Sentinel/players.json";
+    static const string ASSET_REGISTRY_FILE = "$profile:Sentinel/asset_registry.json";
+    static const string ASSET_INTELLIGENCE_CONFIG_FILE = "$profile:Sentinel/asset_intelligence.json";
     static const string ZONE_STATUS_FILE = "$profile:Sentinel/zone_status.json";
 
     static const string ZONE_CONTRACT_NAME = "sentinel.zone-config";

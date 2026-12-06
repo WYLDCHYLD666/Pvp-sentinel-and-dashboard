@@ -1,7 +1,7 @@
 class SentinelVersion
 {
-    static const string VERSION = "0.9.3-alpha7";
-    static const string BUILD_ID = "v0.9.3-alpha7-zone-contract-adapter-compile-fix";
-    static const string DISPLAY_NAME = "Sentinel Telemetry Core + Zone Contract Adapter";
+    static const string VERSION = "0.10.1-alpha1";
+    static const string BUILD_ID = "v0.10.1-alpha1-sentinelui-bridge";
+    static const string DISPLAY_NAME = "Sentinel Event Engine V1";
     static const int EVENT_RETENTION_LIMIT = 1000;
 }

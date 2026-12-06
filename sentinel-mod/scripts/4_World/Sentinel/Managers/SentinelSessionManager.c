@@ -1,6 +1,32 @@
 class SentinelSessionManager
 {
     private static ref map<string, int> s_PlayerSessionStart = new map<string, int>();
+    private static ref array<string> s_LogoutPlayerIds = new array<string>();
+
+    static void MarkPlayerConnected(PlayerIdentity identity)
+    {
+        if (!identity)
+        {
+            return;
+        }
+
+        s_LogoutPlayerIds.RemoveItem(identity.GetId());
+    }
+
+    static void MarkPlayerDisconnected(PlayerIdentity identity)
+    {
+        if (!identity || s_LogoutPlayerIds.Find(identity.GetId()) != -1)
+        {
+            return;
+        }
+
+        s_LogoutPlayerIds.Insert(identity.GetId());
+    }
+
+    static bool IsPlayerDisconnecting(string playerId)
+    {
+        return playerId != "" && s_LogoutPlayerIds.Find(playerId) != -1;
+    }
 
     static int GetOnlineTime(string playerId)
     {
@@ -42,6 +68,7 @@ class SentinelSessionManager
         foreach (string disconnectedPlayerId : disconnectedPlayerIds)
         {
             s_PlayerSessionStart.Remove(disconnectedPlayerId);
+            s_LogoutPlayerIds.RemoveItem(disconnectedPlayerId);
             Print("[Sentinel] cleared disconnected player session = " + disconnectedPlayerId);
         }
     }

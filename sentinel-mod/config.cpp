@@ -1,6 +1,6 @@
 class CfgPatches
 {
-    class Sentinel
+    class SentinelServer
     {
         units[] = {};
         weapons[] = {};
@@ -8,14 +8,17 @@ class CfgPatches
         requiredAddons[] =
         {
             "DZ_Data",
-            "DZ_Scripts"
+            "DZ_Scripts",
+            // Load after SentinelUI so the UI bridge (#ifdef SentinelUI) can extend SentinelUIZoneProvider.
+            // Safe: this is a server-only mod, so clients are never asked for it.
+            "SentinelUI"
         };
     };
 };
 
 class CfgMods
 {
-    class Sentinel
+    class SentinelServer
     {
         dir = "Sentinel";
         name = "Sentinel";
@@ -26,17 +29,27 @@ class CfgMods
         credits = "Sentinel Project";
         author = "Sentinel Project";
         authorID = "0";
-        version = "0.9.3-alpha7";
+        version = "0.10.1-alpha1";
         type = "mod";
 
         dependencies[] =
         {
+            "Game",
             "World",
             "Mission"
         };
 
         class defs
         {
+            class gameScriptModule
+            {
+                value = "";
+                files[] =
+                {
+                    "Sentinel/scripts/3_Game/Sentinel"
+                };
+            };
+
             class worldScriptModule
             {
                 value = "";
