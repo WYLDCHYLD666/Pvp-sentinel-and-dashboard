@@ -87,9 +87,9 @@ Set `"asset_capture_v1_enabled": true` and restart.
 |---|------|----------|--------|
 | C6.1 | Destroy a car. | `vehicle_destroyed`. It is in `departed` as `destroyed` once the wreck is deleted. | |
 | C6.2 | Destroy one wall. | `base_object_destroyed`; the base itself stays `active`. | |
-| C6.3 | Admin-delete a car. | `vehicle_removed`, and `departed` with `removed`. | |
-| C6.4 | Store a car in the Expansion garage. | **Expected for now: `removed`.** The garage hook is held back (see `sentinel-mod/optional/expansion-garage/README.md`). Write down what you see. | |
-| C6.5 | Take it back out of the garage. | Write down whether it comes back with the **same** ID. This decides whether the garage hook is worth enabling. | |
+| C6.3 | Admin-delete a car. | `vehicle_removed`, and `departed` with `removed`. A `departed` entry is in the next snapshot only (within 60 s); after that only the event remains. | |
+| C6.4 | Store a car in the Expansion garage. | **Expected for now: `removed`.** The garage hook is held back (see `sentinel-mod/optional/expansion-garage/README.md`). Write down what you see. | TraderPlus garage instead (Expansion parking meter would not accept parts), dev server 2026-12-08, `VehicleMustHaveLock` set to 0 for the test: `vehicle_removed` at the parking spot. |
+| C6.5 | Take it back out of the garage. | Write down whether it comes back with the **same** ID. This decides whether the garage hook is worth enabling. | TraderPlus: **new ID**. One OffroadHatchback stored (`vehicle:p:-501137238…`, 19:13:10), taken out and stored again (`vehicle:p:-1355986299…`, 19:14:34). The garage deletes the car and builds a new one, so linking needs a TraderPlus-specific hook. |
 | C6.6 | Dismantle the whole BBP base. | One `base_removed`, plus a `departed` entry. | |
 
 **C7. Regression and performance**
