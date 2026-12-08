@@ -536,7 +536,7 @@ class SentinelAssetIndex
             }
             centroid = centroid * (1.0 / members.Count());
 
-            // Expansion's position lookup only matches right at a flag, so a base's own flag wins.
+            // A base's own territory flag wins; the position lookup is the fallback.
             int territoryId = SentinelAssetIdentity.NO_TERRITORY;
             TerritoryFlag baseFlag = TerritoryFlagAmong(members);
             if (baseFlag)
