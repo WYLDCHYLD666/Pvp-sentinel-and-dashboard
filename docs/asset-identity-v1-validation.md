@@ -1,6 +1,6 @@
 # Block 1 (asset identity v1): dev-server verification script
 
-Branch `feature/asset-identity-v1`, mod `0.11.0-alpha1`. Nothing in this branch has
+Branch `feature/asset-identity-v1`, mod `0.11.0-alpha3`. Nothing in this branch has
 been compiled or run yet. This script is that first run. Work through it in order,
 fill in the **Result** boxes, and stop at the first FAIL in Parts A–C.
 
@@ -18,7 +18,7 @@ fill in the **Result** boxes, and stop at the first FAIL in Parts A–C.
 |---|------|----------|--------|
 | A1 | On the dev server, copy `$profile:Sentinel/` (the whole folder), the current `@Sentinel` PBO and the launch line somewhere safe. | Backup exists with today's date. | |
 | A2 | Build the PBO from `sentinel-mod/` (prefix `Sentinel`, from `$PBOPREFIX$`). **Do not** include `sentinel-mod/optional/`. | One PBO built. | |
-| A3 | Upload it to the dev server only, replacing the old PBO. | | |
+| A3 | Stop the server (a running server locks the PBO: FTP error 451). Upload it to the dev server only as `/@SentinelServer/Addons/SentinelServer.pbo`, the file the server loads. `/@Sentinel` is not loaded. | | |
 | A4 | Edit `$profile:Sentinel/asset_intelligence.json`. Leave the flag **off** for now: `"asset_capture_v1_enabled": false`, `"self_test_on_start": true`. If the new keys are missing, start the server once and they will be written with their defaults. | File has all 5 new keys. | |
 
 ## Part B — Flag off: nothing has changed (about 10 min)
@@ -26,8 +26,8 @@ fill in the **Result** boxes, and stop at the first FAIL in Parts A–C.
 | # | Step | Expected | Result |
 |---|------|----------|--------|
 | B1 | Start the server. Search the script log for `Can't compile`. | No match. **If there is a match, stop and send me the lines around it.** | |
-| B2 | Search for `loading`. | `... v0.11.0-alpha1-asset-identity` | |
-| B3 | Search for `SELFTEST`. | One `PASS` line per case (17 cases, from `harness` to `killed_then_delete_no_change`), then `SELFTEST DONE failures=0`. Copy any `FAIL` line exactly. | |
+| B2 | Search for `loading`. | `... v0.11.0-alpha3-asset-identity` | |
+| B3 | Search for `SELFTEST`. | One `PASS` line per case (21 cases, from `harness` to `killed_then_delete_no_change`), then `SELFTEST DONE failures=0`. Copy any `FAIL` line exactly. | |
 | B4 | Search for `asset capture v1`. | **No match** (the flag is off, so the old observer runs). | |
 | B5 | Join the server. Enter a PvP zone, leave it, and check that events and the live map still update on the dashboard. | Same as before the update. | |
 

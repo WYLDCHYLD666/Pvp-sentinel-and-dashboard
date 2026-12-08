@@ -5,6 +5,8 @@ class CfgPatches
         units[] = {};
         weapons[] = {};
         requiredVersion = 0.1;
+        // Client-side mod: must never require the server-only Sentinel mod (SentinelServer),
+        // otherwise the server ties SentinelUI to a mod clients do not have and kicks them.
         requiredAddons[] = {"DZ_Data", "DZ_Scripts", "DZ_Sounds_Effects", "DayZExpansion_Navigation_Scripts"};
     };
 };
@@ -16,12 +18,18 @@ class CfgMods
         dir = "SentinelUI";
         name = "Sentinel UI";
         author = "Sentinel Project";
-        version = "0.3.0-purge-scheduler-alpha26-warning-card";
+        version = "0.4.2-sentinel-ui";
         type = "mod";
-        dependencies[] = {"World", "Mission"};
+        dependencies[] = {"Game", "World", "Mission"};
 
         class defs
         {
+            class gameScriptModule
+            {
+                value = "";
+                files[] = {"SentinelUI/scripts/3_Game/SentinelUI"};
+            };
+
             class worldScriptModule
             {
                 value = "";

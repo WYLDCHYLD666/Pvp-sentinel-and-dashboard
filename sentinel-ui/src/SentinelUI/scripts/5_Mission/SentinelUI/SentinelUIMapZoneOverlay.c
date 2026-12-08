@@ -68,23 +68,22 @@ class SentinelUIMapZoneOverlay
             return;
         }
 
-        if (SentinelUIPurgeState.IsActive())
+        // During the Purge only admin and trader zones still apply, so only those stay on the map.
+        bool purgeActive = SentinelUIPurgeState.IsActive();
+
+        if (purgeActive != m_HiddenForPurge)
         {
-            if (!m_HiddenForPurge)
+            m_HiddenForPurge = purgeActive;
+            m_LastSequence = -1;
+
+            if (purgeActive)
             {
-                m_HiddenForPurge = true;
-                m_Root.Show(false);
-                Print("[SentinelUI] map zones hidden for active Purge");
+                Print("[SentinelUI] Purge active: map shows admin and trader zones only");
             }
-
-            return;
-        }
-
-        if (m_HiddenForPurge)
-        {
-            m_HiddenForPurge = false;
-            m_Root.Show(true);
-            Print("[SentinelUI] map zones restored after Purge");
+            else
+            {
+                Print("[SentinelUI] map zones restored after Purge");
+            }
         }
 
         int sequence = SentinelUIMapZoneStore.GetSequence();
@@ -99,7 +98,7 @@ class SentinelUIMapZoneOverlay
         m_Root.GetScreenSize(m_RootWidth, m_RootHeight);
         m_SegmentCursor = 0;
 
-        array<ref SentinelUIMapZoneData> zones = SentinelUIMapZoneStore.GetZones();
+        array<ref SentinelUIMapZoneData> zones = GetVisibleZones();
 
         if (zones)
         {
@@ -125,11 +124,33 @@ class SentinelUIMapZoneOverlay
         }
     }
 
+    protected array<ref SentinelUIMapZoneData> GetVisibleZones()
+    {
+        array<ref SentinelUIMapZoneData> zones = SentinelUIMapZoneStore.GetZones();
+
+        if (!zones || !m_HiddenForPurge)
+        {
+            return zones;
+        }
+
+        array<ref SentinelUIMapZoneData> visible = new array<ref SentinelUIMapZoneData>();
+
+        foreach (SentinelUIMapZoneData zone : zones)
+        {
+            if (zone && (zone.Type == "admin" || zone.Type == "trader"))
+            {
+                visible.Insert(zone);
+            }
+        }
+
+        return visible;
+    }
+
     protected void RebuildVisuals()
     {
         ClearVisuals();
 
-        array<ref SentinelUIMapZoneData> zones = SentinelUIMapZoneStore.GetZones();
+        array<ref SentinelUIMapZoneData> zones = GetVisibleZones();
 
         if (!zones)
         {

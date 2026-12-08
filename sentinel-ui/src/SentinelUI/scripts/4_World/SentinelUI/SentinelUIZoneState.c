@@ -225,6 +225,7 @@ class SentinelUIPurgeState
 modded class PlayerBase
 {
     protected int m_SentinelUIDamageGateSequence;
+    protected bool m_SentinelUIDamageGateOwned;
 
     override bool EEOnDamageCalculated(TotalDamageResult damageResult, int damageType, EntityAI source, int component, string dmgZone, string ammo, vector modelPos, float speedCoef)
     {
@@ -254,7 +255,15 @@ modded class PlayerBase
         // false. Also close DayZ's authoritative damage gate for the lifetime of the
         // current hit transaction, then release it on the server call queue.
         m_SentinelUIDamageGateSequence++;
-        SetAllowDamage(false);
+
+        // Only close the gate if nothing else has already closed it (admin god mode, safe zones,
+        // other mods). Otherwise releasing it below would wrongly make the player vulnerable again.
+        if (GetAllowDamage())
+        {
+            m_SentinelUIDamageGateOwned = true;
+            SetAllowDamage(false);
+        }
+
         GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).CallLater(SentinelUIReleaseDamageGate, 250, false, m_SentinelUIDamageGateSequence);
         return false;
     }
@@ -266,7 +275,11 @@ modded class PlayerBase
             return;
         }
 
-        SetAllowDamage(true);
+        if (m_SentinelUIDamageGateOwned)
+        {
+            m_SentinelUIDamageGateOwned = false;
+            SetAllowDamage(true);
+        }
     }
 
     override void OnRPC(PlayerIdentity sender, int rpc_type, ParamsReadContext ctx)
@@ -293,7 +306,6 @@ modded class PlayerBase
             return;
         }
 
-#ifdef Sentinel
         if (rpc_type == SentinelUIZoneProtocol.RPC_MAP_ZONE_REQUEST && GetGame() && GetGame().IsServer())
         {
             int requestedProtocol;
@@ -310,10 +322,17 @@ modded class PlayerBase
                 return;
             }
 
-            SentinelPvPZoneManager.GetInstance().SentinelUISendMapZones(this);
+            SentinelUIZoneProvider zoneProvider = SentinelUIZoneProvider.Get();
+
+            if (!zoneProvider)
+            {
+                Print("[SentinelUI] map-zone request ignored: no zone provider registered (is -servermod=@Sentinel loaded?)");
+                return;
+            }
+
+            zoneProvider.SendMapZones(this);
             return;
         }
-#endif
 
         if (rpc_type == SentinelUIZoneProtocol.RPC_ZONE_WARNING)
         {

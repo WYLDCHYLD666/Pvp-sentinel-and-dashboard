@@ -6,6 +6,26 @@ class SentinelUIPunishmentManager
 
     static bool ShouldBlockDamage(PlayerBase attacker, PlayerBase victim, string ammo)
     {
+        SentinelUIZoneProvider zoneProvider = SentinelUIZoneProvider.Get();
+
+        if (!zoneProvider)
+        {
+            // Without Sentinel there is no zone data to judge PvP against. Never block (or punish) blindly.
+            return false;
+        }
+
+        // Purge: the whole map is PvP, except admin and trader zones, which stay protected.
+        if (SentinelUIEnforcementState.IsPurgeActive())
+        {
+            if (IsProtectedZone(zoneProvider, attacker.GetPosition()) || IsProtectedZone(zoneProvider, victim.GetPosition()))
+            {
+                RegisterWarning(attacker, victim, "PROTECTED_ZONE", ammo);
+                return true;
+            }
+
+            return false;
+        }
+
         if (!SentinelUIEnforcementState.ArePunishmentsEnabled())
         {
             return false;
@@ -14,16 +34,14 @@ class SentinelUIPunishmentManager
         bool legalDamage;
         string mode = SentinelUIEnforcementState.GetPvPMode();
 
-#ifdef Sentinel
         if (mode == "WHOLE_MAP_KOS")
         {
             legalDamage = true;
         }
         else if (mode == "ZONE_ONLY")
         {
-            legalDamage = SentinelPvPZoneManager.GetInstance().ArePositionsInSamePvPZone(attacker.GetPosition(), victim.GetPosition());
+            legalDamage = zoneProvider.ArePositionsInSamePvPZone(attacker.GetPosition(), victim.GetPosition());
         }
-#endif
 
         if (legalDamage)
         {
@@ -32,6 +50,13 @@ class SentinelUIPunishmentManager
 
         RegisterWarning(attacker, victim, mode, ammo);
         return true;
+    }
+
+    protected static bool IsProtectedZone(SentinelUIZoneProvider zoneProvider, vector position)
+    {
+        string zoneType = zoneProvider.GetZoneTypeAt(position);
+        zoneType.ToLower();
+        return zoneType == "admin" || zoneType == "trader";
     }
 
     protected static void RegisterWarning(PlayerBase attacker, PlayerBase victim, string mode, string ammo)
@@ -74,6 +99,10 @@ class SentinelUIPunishmentManager
         {
             message = "PVP IS DISABLED IN SAFE MODE";
         }
+        else if (mode == "PROTECTED_ZONE")
+        {
+            message = "NO PVP IN ADMIN OR TRADER ZONES";
+        }
 
         Param2<int, string> payload = new Param2<int, string>(count, message);
         GetGame().RPCSingleParam(attacker, SentinelUIZoneProtocol.RPC_PUNISHMENT_WARNING, payload, true, attackerIdentity);
@@ -85,5 +114,13 @@ class SentinelUIPunishmentManager
         }
 
         Print("[SentinelUI] blocked illegal PvP warning=" + count.ToString() + " attacker=" + attackerIdentity.GetName() + " victim=" + victimName + " mode=" + mode + " ammo=" + ammo);
+
+        if (count >= 3)
+        {
+            Print("[SentinelUI] kicking player after third prohibited PvP warning attacker=" + attackerIdentity.GetName() + " uid=" + uid);
+            GetGame().DisconnectPlayer(attackerIdentity, uid);
+            s_WarningCounts.Remove(uid);
+            s_LastWarningTimes.Remove(uid);
+        }
     }
 }

@@ -18,7 +18,7 @@ modded class ExpansionMapMenu
         {
             m_SentinelUIExpansionMapZoneOverlay = new SentinelUIMapZoneOverlay();
 
-                if (!m_SentinelUIExpansionMapZoneOverlay.Init(expansionMapWidget, root))
+            if (!m_SentinelUIExpansionMapZoneOverlay.Init(expansionMapWidget, root))
             {
                 m_SentinelUIExpansionMapZoneOverlay = null;
             }

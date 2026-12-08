@@ -137,9 +137,15 @@ class SentinelDamageAggregator
         SetContext(rec.id, rec, target.GetPosition());
     }
 
+    // Hits that did no damage (protected by a safe zone or godmode) are not damage.
+    static bool Reportable(float total)
+    {
+        return total > 0;
+    }
+
     private static void Emit(SentinelDamageWindow window)
     {
-        if (!window || !window.rec || window.rec.id == "")
+        if (!window || !window.rec || window.rec.id == "" || !Reportable(window.total))
         {
             return;
         }

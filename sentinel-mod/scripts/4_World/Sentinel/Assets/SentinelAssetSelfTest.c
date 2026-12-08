@@ -13,9 +13,11 @@ class SentinelAssetSelfTest
         string scope;
         Check("format_zero_is_pending", SentinelAssetIdentity.FormatPersistent("vehicle:", 0, 0, 0, 0) == "");
         Check("vehicle_ids_distinct", SentinelAssetIdentity.FormatPersistent("vehicle:", 1, 2, 3, 4) != SentinelAssetIdentity.FormatPersistent("vehicle:", 1, 2, 3, 5));
-        bool pendingOk = SentinelAssetIdentity.BaseId(0, "", scope) == "";
+        bool pendingOk = SentinelAssetIdentity.BaseId(SentinelAssetIdentity.NO_TERRITORY, "", scope) == "";
         Check("pending_until_persistent_id", pendingOk && scope == "PENDING");
         Check("territory_wins", SentinelAssetIdentity.BaseId(7, "p:1-2-3-4", scope) == "base:territory:7");
+        Check("territory_zero_is_valid", SentinelAssetIdentity.BaseId(0, "p:1-2-3-4", scope) == "base:territory:0");
+        Check("no_territory_uses_anchor", SentinelAssetIdentity.BaseId(SentinelAssetIdentity.NO_TERRITORY, "p:1-2-3-4", scope) == "base:anchor:1-2-3-4");
         array<string> members = {"p:9-9-9-9", "p:1-0-0-0", ""};
         Check("anchor_stable_order", SentinelAssetIdentity.PickAnchor(members) == "p:1-0-0-0");
 
@@ -28,6 +30,11 @@ class SentinelAssetSelfTest
         Check("second_hit_same_window", !SentinelDamageAggregator.Add("selftest", "p", "P", "ammo", 5, 1000));
         Check("new_window_after_30s", SentinelDamageAggregator.Add("selftest", "p", "P", "ammo", 5, 31000));
         SentinelDamageAggregator.Reset();
+        Check("zero_damage_not_reported", !SentinelDamageAggregator.Reportable(0) && SentinelDamageAggregator.Reportable(0.5));
+        bool firstKill = SentinelAssetIndex.MarkKilled(-525252);
+        bool repeatKill = SentinelAssetIndex.MarkKilled(-525252);
+        SentinelAssetIndex.ForgetKilled(-525252);
+        Check("repeat_kill_ignored", firstKill && !repeatKill);
         SentinelAssetIndex.MarkPendingStoreId(-424242);
         SentinelAssetIndex.ClearPendingStoreId(-424242);
         Check("garage_store_failed_clears_flag", SentinelAssetIndex.NextStateOnDelete(false, SentinelAssetIndex.IsPendingStoreId(-424242), false) == "removed");

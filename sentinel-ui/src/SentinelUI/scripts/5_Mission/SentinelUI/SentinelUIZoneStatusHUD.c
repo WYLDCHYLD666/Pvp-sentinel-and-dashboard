@@ -59,7 +59,8 @@ class SentinelUIZoneStatusHUD
 
     void SetStatus(string zoneType, string zoneName, bool purgeActive)
     {
-        if (purgeActive)
+        // Admin and trader zones stay protected during the Purge, so show them instead of PURGE.
+        if (purgeActive && zoneType != "admin" && zoneType != "trader")
         {
             if (m_Panel)
             {

@@ -139,6 +139,22 @@ class SentinelAssetIndex
         s_BasesDirty = true;
     }
 
+    // True the first time an object is reported killed.
+    static bool MarkKilled(int key)
+    {
+        if (s_Killed.Contains(key))
+        {
+            return false;
+        }
+        s_Killed.Set(key, true);
+        return true;
+    }
+
+    static void ForgetKilled(int key)
+    {
+        s_Killed.Remove(key);
+    }
+
     static void OnKilled(EntityAI entity)
     {
         if (!Enabled() || !entity || s_ShuttingDown)
@@ -146,7 +162,11 @@ class SentinelAssetIndex
             return;
         }
         int key = entity.GetID();
-        s_Killed.Set(key, true);
+        // DayZ can report a kill more than once (a burning wreck did 410 times); record it once.
+        if (!MarkKilled(key))
+        {
+            return;
+        }
 
         CarScript car = CarScript.Cast(entity);
         if (car)
@@ -402,6 +422,19 @@ class SentinelAssetIndex
             }
         }
 
+        // A flag raised next to an existing base adds no object, so look again.
+        foreach (string anchorId, SentinelAssetRecord anchorRec : s_BaseRecords)
+        {
+            if (anchorRec && anchorRec.scope == "BASE_ANCHOR")
+            {
+                LogTerritoryProbe(anchorId, anchorRec.pos);
+            }
+            if (anchorRec && anchorRec.scope == "BASE_ANCHOR" && TerritoryIdAt(anchorRec.pos) != SentinelAssetIdentity.NO_TERRITORY)
+            {
+                s_BasesDirty = true;
+                break;
+            }
+        }
         if (s_BasesDirty)
         {
             Recluster();
@@ -616,12 +649,44 @@ class SentinelAssetIndex
         if (ExpansionTerritoryModule.s_Instance)
         {
             TerritoryFlag flag = ExpansionTerritoryModule.s_Instance.GetFlagAtPosition3D(position);
-            if (flag)
+            if (flag && flag.GetTerritory())
             {
                 return flag.GetTerritoryID();
             }
         }
 #endif
-        return 0;
+        return SentinelAssetIdentity.NO_TERRITORY;
+    }
+
+    // shortcut: diagnostic for anchor bases that never become territories; remove once the cause is known.
+    private static ref map<string, string> s_ProbeLog = new map<string, string>();
+    private static void LogTerritoryProbe(string baseId, vector position)
+    {
+        string result = "no_flag";
+#ifdef EXPANSIONMODBASEBUILDING
+        if (!ExpansionTerritoryModule.s_Instance)
+        {
+            result = "no_module";
+        }
+        else
+        {
+            TerritoryFlag flag = ExpansionTerritoryModule.s_Instance.GetFlagAtPosition3D(position);
+            if (flag)
+            {
+                vector flagPos = flag.GetPosition();
+                bool hasTerritory = flag.GetTerritory() != null;
+                int flagTerritoryId = flag.GetTerritoryID();
+                result = "flag_at=" + flagPos.ToString() + " territory=" + hasTerritory.ToString() + " id=" + flagTerritoryId.ToString();
+            }
+        }
+#else
+        result = "expansion_basebuilding_not_loaded";
+#endif
+        if (s_ProbeLog.Get(baseId) == result)
+        {
+            return;
+        }
+        s_ProbeLog.Set(baseId, result);
+        Print(SentinelConstants.LOG_PREFIX + " territory probe base=" + baseId + " pos=" + position.ToString() + " " + result);
     }
 }

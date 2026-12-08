@@ -2,6 +2,9 @@
 // Expansion's own IDs; an asset without either stays PENDING (empty ID).
 class SentinelAssetIdentity
 {
+    // Expansion may number its first territory 0, so "none" is -1.
+    static const int NO_TERRITORY = -1;
+
     static string FormatPersistent(string prefix, int b1, int b2, int b3, int b4)
     {
         if (b1 == 0 && b2 == 0 && b3 == 0 && b4 == 0)
@@ -47,7 +50,7 @@ class SentinelAssetIdentity
 
     static string BaseId(int territoryId, string anchorKey, out string scope)
     {
-        if (territoryId > 0)
+        if (territoryId >= 0)
         {
             scope = "EXPANSION_TERRITORY";
             return "base:territory:" + territoryId.ToString();

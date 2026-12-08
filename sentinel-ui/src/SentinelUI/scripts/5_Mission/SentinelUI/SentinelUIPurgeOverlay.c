@@ -198,6 +198,7 @@ class SentinelUIPurgeOverlay
         if (m_SirenEffect)
         {
             m_SirenEffect.SoundStop();
+            SEffectManager.DestroyEffect(m_SirenEffect);
             m_SirenEffect = null;
         }
     }

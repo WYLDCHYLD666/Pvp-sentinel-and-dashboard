@@ -119,7 +119,7 @@ class SentinelUIScheduleBridge
         SentinelUIScheduleResponse response = new SentinelUIScheduleResponse();
         string parseError;
 
-        if (!JsonFileLoader<SentinelUIScheduleResponse>.LoadFile(SCHEDULE_FILE, response, parseError))
+        if (!SentinelUIJsonFileLoader<SentinelUIScheduleResponse>.LoadFile(SCHEDULE_FILE, response, parseError))
         {
             OnScheduleRequestFailed(parseError);
             return;
@@ -174,7 +174,16 @@ class SentinelUIScheduleBridge
         }
 
         UpdateNextPurgeTransition(response.data);
-        m_ActiveUntilEpoch = ParseIso8601Epoch(state.active_until);
+        // active_until of a non-Purge profile is just the moment the next Purge starts. Only trust it
+        // while a Purge profile is active, otherwise it would end a Purge the instant it begins.
+        if (isPurge)
+        {
+            m_ActiveUntilEpoch = ParseIso8601Epoch(state.active_until);
+        }
+        else
+        {
+            m_ActiveUntilEpoch = 0;
+        }
 
         if (!m_HasState)
         {
@@ -357,6 +366,7 @@ class SentinelUIScheduleBridge
         {
             m_FiredTransitionAt = m_NextPurgeAt;
             m_Active = true;
+            m_ActiveUntilEpoch = 0;
             m_EventName = m_NextPurgeName;
             m_LastCountdown = -1;
             SentinelUIEnforcementState.ApplyPurgeState(true);
