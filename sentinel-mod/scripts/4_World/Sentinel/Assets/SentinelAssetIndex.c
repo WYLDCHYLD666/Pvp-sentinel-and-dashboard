@@ -32,6 +32,7 @@ class SentinelAssetIndex
     private static ref map<int, BaseBuildingBase> s_BaseObjects = new map<int, BaseBuildingBase>();
     private static ref map<int, string> s_BaseOfObject = new map<int, string>();
     private static ref map<string, ref SentinelAssetRecord> s_BaseRecords = new map<string, ref SentinelAssetRecord>();
+    private static ref map<string, TerritoryFlag> s_FlagOfBase = new map<string, TerritoryFlag>();
     private static ref map<string, string> s_BaseLossState = new map<string, string>();
     private static bool s_BasesDirty;
 
@@ -422,18 +423,10 @@ class SentinelAssetIndex
             }
         }
 
-        // A flag raised next to an existing base adds no object, so look again.
-        foreach (string anchorId, SentinelAssetRecord anchorRec : s_BaseRecords)
+        // Creating a territory on a placed flag adds no object, so look again.
+        if (!s_BasesDirty && AnchorBaseHasTerritory())
         {
-            if (anchorRec && anchorRec.scope == "BASE_ANCHOR")
-            {
-                LogTerritoryProbe(anchorId, anchorRec.pos);
-            }
-            if (anchorRec && anchorRec.scope == "BASE_ANCHOR" && TerritoryIdAt(anchorRec.pos) != SentinelAssetIdentity.NO_TERRITORY)
-            {
-                s_BasesDirty = true;
-                break;
-            }
+            s_BasesDirty = true;
         }
         if (s_BasesDirty)
         {
@@ -485,6 +478,7 @@ class SentinelAssetIndex
 
         map<int, string> newBaseOfObject = new map<int, string>();
         map<string, ref SentinelAssetRecord> newBases = new map<string, ref SentinelAssetRecord>();
+        map<string, TerritoryFlag> newFlagOfBase = new map<string, TerritoryFlag>();
         map<int, bool> visited = new map<int, bool>();
         bool anyPending = false;
         map<int, bool> pendingMembers = new map<int, bool>();
@@ -542,7 +536,17 @@ class SentinelAssetIndex
             }
             centroid = centroid * (1.0 / members.Count());
 
-            int territoryId = TerritoryIdAt(centroid);
+            // Expansion's position lookup only matches right at a flag, so a base's own flag wins.
+            int territoryId = SentinelAssetIdentity.NO_TERRITORY;
+            TerritoryFlag baseFlag = TerritoryFlagAmong(members);
+            if (baseFlag)
+            {
+                territoryId = TerritoryIdOf(baseFlag);
+            }
+            else
+            {
+                territoryId = TerritoryIdAt(centroid);
+            }
             string scope;
             string baseId = SentinelAssetIdentity.BaseId(territoryId, SentinelAssetIdentity.PickAnchor(memberKeys), scope);
             if (baseId == "")
@@ -570,6 +574,10 @@ class SentinelAssetIndex
                 rec.state = "active";
                 rec.pos = centroid;
                 newBases.Set(baseId, rec);
+            }
+            if (baseFlag)
+            {
+                newFlagOfBase.Set(baseId, baseFlag);
             }
             foreach (int member : members)
             {
@@ -640,7 +648,62 @@ class SentinelAssetIndex
 
         s_BaseRecords = newBases;
         s_BaseOfObject = newBaseOfObject;
+        s_FlagOfBase = newFlagOfBase;
         s_BasesDirty = anyPending;
+    }
+
+    // The base's own flag with an Expansion territory, for ownership. Null if none.
+    static TerritoryFlag TerritoryFlagOf(string baseId)
+    {
+        return s_FlagOfBase.Get(baseId);
+    }
+
+    // shortcut: two territories inside one cluster become one base under the lower ID; split clusters by territory if that matters.
+    private static TerritoryFlag TerritoryFlagAmong(array<int> members)
+    {
+        TerritoryFlag best = null;
+        foreach (int key : members)
+        {
+            TerritoryFlag flag = TerritoryFlag.Cast(s_BaseObjects.Get(key));
+            int id = TerritoryIdOf(flag);
+            if (id == SentinelAssetIdentity.NO_TERRITORY)
+            {
+                continue;
+            }
+            if (!best || id < TerritoryIdOf(best))
+            {
+                best = flag;
+            }
+        }
+        return best;
+    }
+
+    static int TerritoryIdOf(TerritoryFlag flag)
+    {
+#ifdef EXPANSIONMODBASEBUILDING
+        if (flag && flag.GetTerritory())
+        {
+            return flag.GetTerritoryID();
+        }
+#endif
+        return SentinelAssetIdentity.NO_TERRITORY;
+    }
+
+    private static bool AnchorBaseHasTerritory()
+    {
+        foreach (int key, BaseBuildingBase obj : s_BaseObjects)
+        {
+            if (TerritoryIdOf(TerritoryFlag.Cast(obj)) == SentinelAssetIdentity.NO_TERRITORY)
+            {
+                continue;
+            }
+            SentinelAssetRecord rec = s_BaseRecords.Get(s_BaseOfObject.Get(key));
+            if (rec && rec.scope == "BASE_ANCHOR")
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static int TerritoryIdAt(vector position)
@@ -656,37 +719,5 @@ class SentinelAssetIndex
         }
 #endif
         return SentinelAssetIdentity.NO_TERRITORY;
-    }
-
-    // shortcut: diagnostic for anchor bases that never become territories; remove once the cause is known.
-    private static ref map<string, string> s_ProbeLog = new map<string, string>();
-    private static void LogTerritoryProbe(string baseId, vector position)
-    {
-        string result = "no_flag";
-#ifdef EXPANSIONMODBASEBUILDING
-        if (!ExpansionTerritoryModule.s_Instance)
-        {
-            result = "no_module";
-        }
-        else
-        {
-            TerritoryFlag flag = ExpansionTerritoryModule.s_Instance.GetFlagAtPosition3D(position);
-            if (flag)
-            {
-                vector flagPos = flag.GetPosition();
-                bool hasTerritory = flag.GetTerritory() != null;
-                int flagTerritoryId = flag.GetTerritoryID();
-                result = "flag_at=" + flagPos.ToString() + " territory=" + hasTerritory.ToString() + " id=" + flagTerritoryId.ToString();
-            }
-        }
-#else
-        result = "expansion_basebuilding_not_loaded";
-#endif
-        if (s_ProbeLog.Get(baseId) == result)
-        {
-            return;
-        }
-        s_ProbeLog.Set(baseId, result);
-        Print(SentinelConstants.LOG_PREFIX + " territory probe base=" + baseId + " pos=" + position.ToString() + " " + result);
     }
 }

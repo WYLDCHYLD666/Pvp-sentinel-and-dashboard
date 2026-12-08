@@ -18,6 +18,7 @@ class SentinelAssetSelfTest
         Check("territory_wins", SentinelAssetIdentity.BaseId(7, "p:1-2-3-4", scope) == "base:territory:7");
         Check("territory_zero_is_valid", SentinelAssetIdentity.BaseId(0, "p:1-2-3-4", scope) == "base:territory:0");
         Check("no_territory_uses_anchor", SentinelAssetIdentity.BaseId(SentinelAssetIdentity.NO_TERRITORY, "p:1-2-3-4", scope) == "base:anchor:1-2-3-4");
+        Check("no_flag_no_territory", SentinelAssetIndex.TerritoryIdOf(null) == SentinelAssetIdentity.NO_TERRITORY);
         array<string> members = {"p:9-9-9-9", "p:1-0-0-0", ""};
         Check("anchor_stable_order", SentinelAssetIdentity.PickAnchor(members) == "p:1-0-0-0");
 

@@ -79,9 +79,17 @@ class SentinelAssetOwnership
     private static TerritoryFlag TerritoryFlagAt(SentinelAssetRecord rec)
     {
 #ifdef EXPANSIONMODBASEBUILDING
-        if (rec.scope == "EXPANSION_TERRITORY" && ExpansionTerritoryModule.s_Instance)
+        if (rec.scope == "EXPANSION_TERRITORY")
         {
-            return ExpansionTerritoryModule.s_Instance.GetFlagAtPosition3D(rec.pos);
+            TerritoryFlag own = SentinelAssetIndex.TerritoryFlagOf(rec.id);
+            if (own)
+            {
+                return own;
+            }
+            if (ExpansionTerritoryModule.s_Instance)
+            {
+                return ExpansionTerritoryModule.s_Instance.GetFlagAtPosition3D(rec.pos);
+            }
         }
 #endif
         return null;

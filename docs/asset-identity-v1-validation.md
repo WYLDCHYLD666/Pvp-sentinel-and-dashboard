@@ -1,6 +1,6 @@
 # Block 1 (asset identity v1): dev-server verification script
 
-Branch `feature/asset-identity-v1`, mod `0.11.0-alpha3`. Nothing in this branch has
+Branch `feature/asset-identity-v1`, mod `0.11.0-alpha4`. Nothing in this branch has
 been compiled or run yet. This script is that first run. Work through it in order,
 fill in the **Result** boxes, and stop at the first FAIL in Parts A–C.
 
@@ -26,8 +26,8 @@ fill in the **Result** boxes, and stop at the first FAIL in Parts A–C.
 | # | Step | Expected | Result |
 |---|------|----------|--------|
 | B1 | Start the server. Search the script log for `Can't compile`. | No match. **If there is a match, stop and send me the lines around it.** | |
-| B2 | Search for `loading`. | `... v0.11.0-alpha3-asset-identity` | |
-| B3 | Search for `SELFTEST`. | One `PASS` line per case (21 cases, from `harness` to `killed_then_delete_no_change`), then `SELFTEST DONE failures=0`. Copy any `FAIL` line exactly. | |
+| B2 | Search for `loading`. | `... v0.11.0-alpha4-asset-identity` | |
+| B3 | Search for `SELFTEST`. | One `PASS` line per case (22 cases, from `harness` to `killed_then_delete_no_change`), then `SELFTEST DONE failures=0`. Copy any `FAIL` line exactly. | |
 | B4 | Search for `asset capture v1`. | **No match** (the flag is off, so the old observer runs). | |
 | B5 | Join the server. Enter a PvP zone, leave it, and check that events and the live map still update on the dashboard. | Same as before the update. | |
 
