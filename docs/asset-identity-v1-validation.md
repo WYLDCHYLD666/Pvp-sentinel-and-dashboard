@@ -96,7 +96,7 @@ Set `"asset_capture_v1_enabled": true` and restart.
 
 | # | Step | Expected | Result |
 |---|------|----------|--------|
-| C7.1 | Zone HUD cards, in-game zone overlays, 3-strike kick, Purge countdown and siren. | All work as before. | |
+| C7.1 | Zone HUD cards, in-game zone overlays, 3-strike kick, Purge countdown and siren. | All work as before. | PARTIAL 2026-12-09, dev, flag on (screen recording 17:33, 96 s): zone HUD card (TRADER, "Trader green mount") shown throughout; PURGE ACTIVE / BASE RAIDING ENABLED banner appears ~0:04 and clears by ~0:12. Not yet confirmed: siren audio, zone overlay, 3-strike kick. |
 | C7.2 | Server FPS and script time with the flag off (from Part B) and on, plus the asset counts. | Within 5% of each other. | |
 
 ---
