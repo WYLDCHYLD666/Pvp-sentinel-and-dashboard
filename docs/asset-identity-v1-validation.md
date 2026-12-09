@@ -135,8 +135,8 @@ php tools/retire-legacy-assets.php ~/block1-test/copy.sqlite --dry-run
 
 | # | Expected | Result |
 |---|----------|--------|
-| D5 | `assets` equals the C1.2 count; `ignored_legacy` 0. | |
-| D6 | The dry run reports about 571 legacy rows on `default`, and the live database is unchanged. | |
+| D5 | `assets` equals the C1.2 count; `ignored_legacy` 0. | PASS 2026-12-09. Dev `assets.json` (complete, generated 15:12:42Z) ingested into a copy as `dev-block1`: `assets` 163, `departed` 0, `ignored_legacy` 0; copy then holds vehicle.UNKNOWN 161, base.UNKNOWN 1, base.VERIFIED 1. Web5 SQLite has no `VACUUM INTO`, so the copy was made with `cp`. |
+| D6 | The dry run reports about 571 legacy rows on `default`, and the live database is unchanged. | PASS. `legacy_rows` 571 (default.base 551, default.vehicle 20). Live `sentinel-events.sqlite` 2,686,976 bytes, mtime 15:20:07 before and after. |
 | D7 | `rm -rf ~/block1-test` when you are done; it holds a database copy. | |
 
 ## Part E — Logged-out checks (2 min)
