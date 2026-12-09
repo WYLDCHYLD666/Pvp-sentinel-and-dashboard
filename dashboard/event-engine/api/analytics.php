@@ -27,6 +27,7 @@ try {
     elseif ($action==='leaderboards') $data=$store->leaderboards($serverId,$from,(int)($_GET['limit']??10),max(1,min(20,(int)($_GET['minimum_deaths']??3))));
     elseif ($action==='heatmap') $data=$store->heatmap($serverId,$from,['kind'=>(string)($_GET['kind']??'kills'),'zone'=>trim((string)($_GET['zone']??'')),'weapon'=>trim((string)($_GET['weapon']??'')),'player'=>trim((string)($_GET['player']??''))],(int)($_GET['limit']??500));
     elseif ($action==='rivalries') $data=$store->rivalries($serverId,$from,(int)($_GET['limit']??50));
+    elseif ($action==='enforcement') $data=$store->enforcement($serverId,$from,(int)($_GET['limit']??20));
     else analytics_reply(400,['ok'=>false,'error'=>'Unsupported analytics action.']);
     analytics_reply(200,['ok'=>true,'data'=>$data,'meta'=>['server_id'=>$serverId,'action'=>$action,'range'=>$range]]);
 } catch (InvalidArgumentException $error) { analytics_reply(400,['ok'=>false,'error'=>$error->getMessage()]); }

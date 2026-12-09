@@ -27,5 +27,52 @@ class SentinelZoneProviderForUI : SentinelUIZoneProvider
     {
         SentinelPvPZoneManager.GetInstance().SentinelUISendMapZones(player);
     }
+
+    override void OnPvPWarning(PlayerBase attacker, PlayerBase victim, string mode, int warningCount, string ammo)
+    {
+        if (!attacker)
+        {
+            return;
+        }
+
+        string eventType = "rule_warning_1";
+
+        if (warningCount == 2)
+        {
+            eventType = "rule_warning_2";
+        }
+        else if (warningCount >= 3)
+        {
+            eventType = "rule_kick";
+        }
+
+        string zoneId;
+        string zoneName;
+        string zoneType;
+        int zonePriority;
+        SentinelZoneDefinition zone = SentinelPvPZoneManager.GetInstance().GetWinningZone(attacker.GetPosition());
+
+        if (zone)
+        {
+            zoneId = zone.id;
+            zoneName = zone.name;
+            zoneType = zone.type;
+            zonePriority = zone.priority;
+        }
+
+        string victimName = "unknown";
+
+        if (victim && victim.GetIdentity())
+        {
+            victimName = victim.GetIdentity().GetName();
+        }
+
+        SentinelEventStore.RecordRuleAction(eventType, attacker, zoneId, zoneName, zoneType, zonePriority, "pvp:" + mode, warningCount, "victim=" + victimName + " ammo=" + ammo);
+    }
+
+    override void OnPurgeEvent(string eventType, string eventName, int secondsRemaining)
+    {
+        SentinelEventStore.RecordPurgeEvent(eventType, eventName, secondsRemaining);
+    }
 }
 #endif

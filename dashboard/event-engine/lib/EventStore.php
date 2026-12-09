@@ -624,4 +624,37 @@ SQL;
     { $sql="SELECT COALESCE(NULLIF(TRIM(weapon_name),''),NULLIF(TRIM(weapon_class),''),'Unknown') AS weapon,weapon_class,COUNT(*) AS kills FROM events WHERE server_id=:server_id AND event_type='player_killed' AND player_id=:player AND synthetic=0 GROUP BY weapon,weapon_class ORDER BY kills DESC";$s=$this->pdo->prepare($sql);$s->execute(['server_id'=>$serverId,'player'=>$playerId]);$rows=$s->fetchAll();foreach($rows as &$r)$r['kills']=(int)$r['kills'];return $rows; }
     private function zoneBreakdownForPlayer(string $serverId,string $playerId): array
     { $sql="SELECT COALESCE(NULLIF(TRIM(zone_name),''),'Unknown') AS zone_name,zone_id,COUNT(*) AS kills FROM events WHERE server_id=:server_id AND event_type='player_killed' AND player_id=:player AND synthetic=0 GROUP BY zone_name,zone_id ORDER BY kills DESC";$s=$this->pdo->prepare($sql);$s->execute(['server_id'=>$serverId,'player'=>$playerId]);$rows=$s->fetchAll();foreach($rows as &$r)$r['kills']=(int)$r['kills'];return $rows; }
+
+    // 3-strike PvP enforcement (rule_warning_1/2, rule_kick) and Purge transitions written by Sentinel.
+    public function enforcement(string $serverId, string $fromUtc, int $limit = 20): array
+    {
+        $limit = max(1, min(100, $limit));
+        $base = "server_id=:server_id AND synthetic=0 AND timestamp_utc>=:from";
+        $params = ['server_id'=>$serverId, 'from'=>$fromUtc];
+        $rows = function (string $sql) use ($params): array { $s=$this->pdo->prepare($sql); $s->execute($params); return $s->fetchAll(); };
+        $rule = "event_type IN ('rule_warning_1','rule_warning_2','rule_kick')";
+
+        $totals = $rows("SELECT SUM(CASE WHEN event_type IN ('rule_warning_1','rule_warning_2') THEN 1 ELSE 0 END) AS warnings,
+            SUM(CASE WHEN event_type='rule_kick' THEN 1 ELSE 0 END) AS kicks FROM events WHERE $base AND $rule")[0];
+        $offenders = $rows("SELECT player_id, MAX(player_name) AS player_name,
+            SUM(CASE WHEN event_type IN ('rule_warning_1','rule_warning_2') THEN 1 ELSE 0 END) AS warnings,
+            SUM(CASE WHEN event_type='rule_kick' THEN 1 ELSE 0 END) AS kicks, MAX(timestamp_utc) AS last_at
+            FROM events WHERE $base AND $rule AND player_id IS NOT NULL GROUP BY player_id
+            ORDER BY kicks DESC, warnings DESC, last_at DESC LIMIT $limit");
+        foreach ($offenders as &$o) { $o['warnings']=(int)$o['warnings']; $o['kicks']=(int)$o['kicks']; }
+        unset($o);
+        $zones = $rows("SELECT COALESCE(NULLIF(TRIM(zone_name),''), 'Unknown') AS zone_name, COUNT(*) AS count
+            FROM events WHERE $base AND $rule GROUP BY 1 ORDER BY count DESC, zone_name ASC LIMIT $limit");
+        foreach ($zones as &$z) { $z['count']=(int)$z['count']; }
+        unset($z);
+        $recent = $rows("SELECT event_type, timestamp_utc, player_id, player_name, zone_name, reason FROM events
+            WHERE $base AND ($rule OR event_type IN ('purge_warning','purge_started','purge_ended'))
+            ORDER BY timestamp_utc DESC, id DESC LIMIT $limit");
+        $last = $this->pdo->prepare("SELECT event_type, timestamp_utc, reason FROM events WHERE server_id=:server_id AND synthetic=0
+            AND event_type IN ('purge_started','purge_ended') ORDER BY timestamp_utc DESC, id DESC LIMIT 1");
+        $last->execute(['server_id'=>$serverId]);
+
+        return ['warnings'=>(int)$totals['warnings'], 'kicks'=>(int)$totals['kicks'], 'offenders'=>$offenders,
+            'zones'=>$zones, 'recent'=>$recent, 'last_purge'=>$last->fetch() ?: null];
+    }
 }

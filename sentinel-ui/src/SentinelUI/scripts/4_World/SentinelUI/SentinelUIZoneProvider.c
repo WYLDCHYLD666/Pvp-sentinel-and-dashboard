@@ -33,4 +33,14 @@ class SentinelUIZoneProvider
     void SendMapZones(PlayerBase player)
     {
     }
+
+    // Lets Sentinel record enforcement as events. warningCount 3 means the attacker is about to be kicked.
+    void OnPvPWarning(PlayerBase attacker, PlayerBase victim, string mode, int warningCount, string ammo)
+    {
+    }
+
+    // eventType is purge_warning, purge_started or purge_ended.
+    void OnPurgeEvent(string eventType, string eventName, int secondsRemaining)
+    {
+    }
 }

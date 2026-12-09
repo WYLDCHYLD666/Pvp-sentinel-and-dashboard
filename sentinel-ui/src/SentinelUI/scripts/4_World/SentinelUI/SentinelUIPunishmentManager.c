@@ -115,6 +115,12 @@ class SentinelUIPunishmentManager
 
         Print("[SentinelUI] blocked illegal PvP warning=" + count.ToString() + " attacker=" + attackerIdentity.GetName() + " victim=" + victimName + " mode=" + mode + " ammo=" + ammo);
 
+        // Before the kick, while the attacker's identity is still valid.
+        if (SentinelUIZoneProvider.Get())
+        {
+            SentinelUIZoneProvider.Get().OnPvPWarning(attacker, victim, mode, count, ammo);
+        }
+
         if (count >= 3)
         {
             Print("[SentinelUI] kicking player after third prohibited PvP warning attacker=" + attackerIdentity.GetName() + " uid=" + uid);

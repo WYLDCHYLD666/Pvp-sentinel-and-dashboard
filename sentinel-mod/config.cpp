@@ -29,7 +29,7 @@ class CfgMods
         credits = "Sentinel Project";
         author = "Sentinel Project";
         authorID = "0";
-        version = "0.11.0-alpha4";
+        version = "0.11.0-alpha5";
         type = "mod";
 
         dependencies[] =

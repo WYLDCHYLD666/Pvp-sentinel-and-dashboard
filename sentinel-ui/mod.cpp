@@ -7,4 +7,4 @@ tooltip = "Sentinel UI";
 overview = "Player-facing Sentinel zone status dashboard with Expansion map zones.";
 action = "https://sentineladmin.co.uk";
 author = "Sentinel Project";
-version = "0.4.3-sentinel-ui";
+version = "0.4.4-sentinel-ui";
