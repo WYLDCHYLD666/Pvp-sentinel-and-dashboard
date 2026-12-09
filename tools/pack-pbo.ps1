@@ -11,7 +11,9 @@
 #>
 param(
     [string]$Source = (Join-Path $PSScriptRoot '..\sentinel-mod'),
-    [string]$OutDir = (Join-Path $PSScriptRoot '..\build\@Sentinel')
+    [string]$OutDir = (Join-Path $PSScriptRoot '..\build\@Sentinel'),
+    # SentinelUI also needs gui and sounds: -Folders scripts,gui,sounds
+    [string[]]$Folders = @('scripts')
 )
 $ErrorActionPreference = 'Stop'
 $Source = (Resolve-Path $Source).Path
@@ -19,7 +21,7 @@ $prefix = (Get-Content -Raw (Join-Path $Source '$PBOPREFIX$')).Trim()
 if (-not $prefix) { throw 'Empty $PBOPREFIX$' }
 
 $files = @(Get-Item (Join-Path $Source 'config.cpp')) +
-         @(Get-ChildItem (Join-Path $Source 'scripts') -Recurse -File | Sort-Object FullName)
+         @($Folders | ForEach-Object { Get-ChildItem (Join-Path $Source $_) -Recurse -File } | Sort-Object FullName)
 
 $addons = Join-Path $OutDir 'Addons'
 New-Item -ItemType Directory -Force $addons | Out-Null
@@ -61,5 +63,5 @@ $out[$body.Length] = 0
 [Array]::Copy($sha, 0, $out, $body.Length + 1, 20)
 [System.IO.File]::WriteAllBytes($pboPath, $out)
 
-Copy-Item (Join-Path $Source 'mod.cpp'), (Join-Path $Source 'meta.cpp') $OutDir -Force
+@('mod.cpp', 'meta.cpp') | ForEach-Object { Join-Path $Source $_ } | Where-Object { Test-Path $_ } | Copy-Item -Destination $OutDir -Force
 Write-Output ("{0}  {1} files  {2} bytes  sha1 {3}" -f $pboPath, $files.Count, $out.Length, (($sha | ForEach-Object { $_.ToString('x2') }) -join ''))
