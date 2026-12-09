@@ -144,6 +144,13 @@ php tools/retire-legacy-assets.php ~/block1-test/copy.sqlite --dry-run
 From a private browser window, open each of these. Every one should return 401 or 403:
 `players.json`, `config/agent-sync.ini`, `api/tactical.php`, `api/server-connection.php`.
 
+**Result 2026-12-09 (PASS), logged-out `curl`, no cookies, status codes only:**
+`/dashboard/` 302 to `login.php`; `config/agent-sync.ini`, `api/tactical.php`, `api/server-connection.php`,
+`api/pull-events.php` and all four `event-engine/api/*.php` 403; `dashboard-auth/.private/data/sentinel-events.sqlite`
+and `.private/event-source/default/{assets,events}.json` 403; `dashboard/data/players.json` 403.
+`/dashboard/players.json` is 404 (not served at that path), as are `/players.json` and `/dashboard/status.json`.
+No base, vehicle or player position data is reachable without a login.
+
 ---
 
 ## Pass criteria and what happens next
