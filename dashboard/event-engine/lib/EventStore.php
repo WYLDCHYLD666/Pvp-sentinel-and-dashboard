@@ -155,6 +155,7 @@ final class SentinelEventStoreDb
 
     // Shared upsert for events and snapshot rows: VERIFIED owners are never
     // downgraded, and state/position follow the newest last_seen_at.
+    // CAST: PDO execute() binds every value as text, and '1' = 1 is false in SQLite.
     private function upsertAsset(array $params): void
     {
         $sql = <<<SQL
@@ -171,33 +172,33 @@ INSERT INTO intelligence_assets (
             display_name=COALESCE(excluded.display_name, intelligence_assets.display_name),
             owner_status=CASE
                 WHEN intelligence_assets.owner_status='VERIFIED' AND excluded.owner_status<>'VERIFIED'
-                    AND (:sticky_owner = 1 OR excluded.last_seen_at < intelligence_assets.last_seen_at)
+                    AND (CAST(:sticky_owner AS INTEGER) = 1 OR excluded.last_seen_at < intelligence_assets.last_seen_at)
                     THEN intelligence_assets.owner_status
-                WHEN :sticky_owner = 0 AND excluded.last_seen_at < intelligence_assets.last_seen_at
+                WHEN CAST(:sticky_owner AS INTEGER) = 0 AND excluded.last_seen_at < intelligence_assets.last_seen_at
                     THEN intelligence_assets.owner_status
                 ELSE excluded.owner_status
             END,
             owner_player_id=CASE
                 WHEN intelligence_assets.owner_status='VERIFIED' AND excluded.owner_status<>'VERIFIED'
-                    AND (:sticky_owner = 1 OR excluded.last_seen_at < intelligence_assets.last_seen_at)
+                    AND (CAST(:sticky_owner AS INTEGER) = 1 OR excluded.last_seen_at < intelligence_assets.last_seen_at)
                     THEN intelligence_assets.owner_player_id
-                WHEN :sticky_owner = 0 AND excluded.last_seen_at < intelligence_assets.last_seen_at
+                WHEN CAST(:sticky_owner AS INTEGER) = 0 AND excluded.last_seen_at < intelligence_assets.last_seen_at
                     THEN intelligence_assets.owner_player_id
                 ELSE excluded.owner_player_id
             END,
             owner_player_name=CASE
                 WHEN intelligence_assets.owner_status='VERIFIED' AND excluded.owner_status<>'VERIFIED'
-                    AND (:sticky_owner = 1 OR excluded.last_seen_at < intelligence_assets.last_seen_at)
+                    AND (CAST(:sticky_owner AS INTEGER) = 1 OR excluded.last_seen_at < intelligence_assets.last_seen_at)
                     THEN intelligence_assets.owner_player_name
-                WHEN :sticky_owner = 0 AND excluded.last_seen_at < intelligence_assets.last_seen_at
+                WHEN CAST(:sticky_owner AS INTEGER) = 0 AND excluded.last_seen_at < intelligence_assets.last_seen_at
                     THEN intelligence_assets.owner_player_name
                 ELSE excluded.owner_player_name
             END,
             owner_source=CASE
                 WHEN intelligence_assets.owner_status='VERIFIED' AND excluded.owner_status<>'VERIFIED'
-                    AND (:sticky_owner = 1 OR excluded.last_seen_at < intelligence_assets.last_seen_at)
+                    AND (CAST(:sticky_owner AS INTEGER) = 1 OR excluded.last_seen_at < intelligence_assets.last_seen_at)
                     THEN intelligence_assets.owner_source
-                WHEN :sticky_owner = 0 AND excluded.last_seen_at < intelligence_assets.last_seen_at
+                WHEN CAST(:sticky_owner AS INTEGER) = 0 AND excluded.last_seen_at < intelligence_assets.last_seen_at
                     THEN intelligence_assets.owner_source
                 ELSE excluded.owner_source
             END,

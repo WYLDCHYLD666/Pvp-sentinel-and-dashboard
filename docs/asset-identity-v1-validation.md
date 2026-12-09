@@ -119,10 +119,10 @@ php tests/CombatAnalyticsTest.php
 
 | # | Expected | Result |
 |---|----------|--------|
-| D1 | All 3 files: `No syntax errors detected`. | |
-| D2 | `PASS: AssetSnapshotTest` | |
-| D3 | `AssetProjectionTest` and `EventIngestorTest` pass. | |
-| D4 | `CombatAnalyticsTest` fails only on "weapon aggregate". That is a known, pre-existing test bug. | |
+| D1 | All 3 files: `No syntax errors detected`. | PASS, web5 PHP 8.1.33, 2026-12-09. |
+| D2 | `PASS: AssetSnapshotTest` | PASS after fix. First run failed "older snapshot does not restore owner": PDO binds `:sticky_owner` as text and `'1' = 1` is false in SQLite; fixed with `CAST(:sticky_owner AS INTEGER)` in `EventStore::upsertAsset`. |
+| D3 | `AssetProjectionTest` and `EventIngestorTest` pass. | PASS after the same fix (first run: AssetProjectionTest failed "later UNKNOWN observation keeps VERIFIED owner"). EventIngestorTest passed both runs. |
+| D4 | `CombatAnalyticsTest` fails only on "weapon aggregate". That is a known, pre-existing test bug. | As expected: only `FAIL: weapon aggregate`. |
 
 Ingest a real dev-server snapshot into a **copy** of the database. Put the `assets.json`
 from C1.3 into `~/block1-test/` and use the dev server's ID from the dashboard server switcher:
