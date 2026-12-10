@@ -119,7 +119,7 @@ class SentinelUIScheduleBridge
         SentinelUIScheduleResponse response = new SentinelUIScheduleResponse();
         string parseError;
 
-        if (!JsonFileLoader<SentinelUIScheduleResponse>.LoadFile(SCHEDULE_FILE, response, parseError))
+        if (!SentinelUIJsonFileLoader<SentinelUIScheduleResponse>.LoadFile(SCHEDULE_FILE, response, parseError))
         {
             OnScheduleRequestFailed(parseError);
             return;
@@ -174,7 +174,16 @@ class SentinelUIScheduleBridge
         }
 
         UpdateNextPurgeTransition(response.data);
-        m_ActiveUntilEpoch = ParseIso8601Epoch(state.active_until);
+        // active_until of a non-Purge profile is just the moment the next Purge starts. Only trust it
+        // while a Purge profile is active, otherwise it would end a Purge the instant it begins.
+        if (isPurge)
+        {
+            m_ActiveUntilEpoch = ParseIso8601Epoch(state.active_until);
+        }
+        else
+        {
+            m_ActiveUntilEpoch = 0;
+        }
 
         if (!m_HasState)
         {
@@ -357,6 +366,7 @@ class SentinelUIScheduleBridge
         {
             m_FiredTransitionAt = m_NextPurgeAt;
             m_Active = true;
+            m_ActiveUntilEpoch = 0;
             m_EventName = m_NextPurgeName;
             m_LastCountdown = -1;
             SentinelUIEnforcementState.ApplyPurgeState(true);
@@ -384,6 +394,8 @@ class SentinelUIScheduleBridge
 
     protected void Broadcast(int kind, int value, string eventName)
     {
+        RecordPurgeEvent(kind, value, eventName);
+
         array<Man> players = new array<Man>();
         GetGame().GetPlayers(players);
 
@@ -395,6 +407,31 @@ class SentinelUIScheduleBridge
             {
                 SendToPlayer(player, kind, value, eventName);
             }
+        }
+    }
+
+    // Every Purge transition passes through Broadcast. KIND_PURGE_SYNC (state on startup) is not an event.
+    protected void RecordPurgeEvent(int kind, int value, string eventName)
+    {
+        SentinelUIZoneProvider provider = SentinelUIZoneProvider.Get();
+
+        if (!provider)
+        {
+            return;
+        }
+
+        if (kind == SentinelUIZoneProtocol.KIND_PURGE_START)
+        {
+            provider.OnPurgeEvent("purge_started", eventName, 0);
+        }
+        else if (kind == SentinelUIZoneProtocol.KIND_PURGE_END)
+        {
+            provider.OnPurgeEvent("purge_ended", eventName, 0);
+        }
+        else if (kind == SentinelUIZoneProtocol.KIND_PURGE_COUNTDOWN && value == PURGE_COUNTDOWN_SECONDS)
+        {
+            // shortcut: logs only when the countdown starts at its full length; a late schedule file that joins mid-countdown logs no warning.
+            provider.OnPurgeEvent("purge_warning", eventName, value);
         }
     }
 

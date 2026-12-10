@@ -1,0 +1,61 @@
+// Start-up self-test for the world-independent asset logic (Block 1).
+// Runs only when asset_intelligence.json has "self_test_on_start": true and
+// prints one PASS/FAIL line per case to the script log.
+class SentinelAssetSelfTest
+{
+    private static int s_Failures;
+
+    static int Run()
+    {
+        s_Failures = 0;
+        Check("harness", true);
+
+        string scope;
+        Check("format_zero_is_pending", SentinelAssetIdentity.FormatPersistent("vehicle:", 0, 0, 0, 0) == "");
+        Check("vehicle_ids_distinct", SentinelAssetIdentity.FormatPersistent("vehicle:", 1, 2, 3, 4) != SentinelAssetIdentity.FormatPersistent("vehicle:", 1, 2, 3, 5));
+        bool pendingOk = SentinelAssetIdentity.BaseId(SentinelAssetIdentity.NO_TERRITORY, "", scope) == "";
+        Check("pending_until_persistent_id", pendingOk && scope == "PENDING");
+        Check("territory_wins", SentinelAssetIdentity.BaseId(7, "p:1-2-3-4", scope) == "base:territory:7");
+        Check("territory_zero_is_valid", SentinelAssetIdentity.BaseId(0, "p:1-2-3-4", scope) == "base:territory:0");
+        Check("no_territory_uses_anchor", SentinelAssetIdentity.BaseId(SentinelAssetIdentity.NO_TERRITORY, "p:1-2-3-4", scope) == "base:anchor:1-2-3-4");
+        Check("no_flag_no_territory", SentinelAssetIndex.TerritoryIdOf(null) == SentinelAssetIdentity.NO_TERRITORY);
+        array<string> members = {"p:9-9-9-9", "p:1-0-0-0", ""};
+        Check("anchor_stable_order", SentinelAssetIdentity.PickAnchor(members) == "p:1-0-0-0");
+
+        Check("scope_from_prefix", SentinelAssetIdentity.ScopeForId("base:anchor:1-2-3-4") == "BASE_ANCHOR" && SentinelAssetIdentity.ScopeForId("vehicle:x:abc") == "EXPANSION_VEHICLE");
+
+        Check("owner_change_detected", SentinelAssetOwnership.OwnerChanged("UNKNOWN", "", "VERIFIED", "76561198000000000"));
+        Check("owner_same_no_event", !SentinelAssetOwnership.OwnerChanged("VERIFIED", "a", "VERIFIED", "a"));
+
+        Check("first_hit_opens_window", SentinelDamageAggregator.Add("selftest", "p", "P", "ammo", 10, 0));
+        Check("second_hit_same_window", !SentinelDamageAggregator.Add("selftest", "p", "P", "ammo", 5, 1000));
+        Check("new_window_after_30s", SentinelDamageAggregator.Add("selftest", "p", "P", "ammo", 5, 31000));
+        SentinelDamageAggregator.Reset();
+        Check("zero_damage_not_reported", !SentinelDamageAggregator.Reportable(0) && SentinelDamageAggregator.Reportable(0.5));
+        bool firstKill = SentinelAssetIndex.MarkKilled(-525252);
+        bool repeatKill = SentinelAssetIndex.MarkKilled(-525252);
+        SentinelAssetIndex.ForgetKilled(-525252);
+        Check("repeat_kill_ignored", firstKill && !repeatKill);
+        SentinelAssetIndex.MarkPendingStoreId(-424242);
+        SentinelAssetIndex.ClearPendingStoreId(-424242);
+        Check("garage_store_failed_clears_flag", SentinelAssetIndex.NextStateOnDelete(false, SentinelAssetIndex.IsPendingStoreId(-424242), false) == "removed");
+
+        Check("shutdown_delete_ignored", SentinelAssetIndex.NextStateOnDelete(true, false, false) == "");
+        Check("store_beats_remove", SentinelAssetIndex.NextStateOnDelete(false, true, false) == "stored");
+        Check("plain_delete_removed", SentinelAssetIndex.NextStateOnDelete(false, false, false) == "removed");
+        Check("killed_then_delete_no_change", SentinelAssetIndex.NextStateOnDelete(false, false, true) == "");
+        return s_Failures;
+    }
+
+    static void Check(string name, bool ok)
+    {
+        if (ok)
+        {
+            Print(SentinelConstants.LOG_PREFIX + " SELFTEST PASS " + name);
+            return;
+        }
+
+        s_Failures++;
+        Print(SentinelConstants.LOG_PREFIX + " SELFTEST FAIL " + name);
+    }
+}

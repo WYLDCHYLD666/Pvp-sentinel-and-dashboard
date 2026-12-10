@@ -5,6 +5,16 @@ class SentinelUIZoneStatusHUD
     protected ImageWidget m_Icon;
     protected TextWidget m_Status;
     protected TextWidget m_Zone;
+    // Frames left to re-measure: text size is not always ready on the frame SetText runs.
+    protected int m_FitFrames;
+
+    // Layout values from sentinel_zone_status.layout, as fractions of the base card.
+    static const float CARD_WIDTH = 0.165;
+    static const float CARD_TOP = 0.81;
+    static const float CARD_HEIGHT = 0.078;
+    static const float TEXT_LEFT = 0.31;
+    static const float TEXT_RIGHT_PAD = 0.04;
+    static const float CARD_MAX_SCREEN = 0.6;
 
     bool Init()
     {
@@ -59,7 +69,8 @@ class SentinelUIZoneStatusHUD
 
     void SetStatus(string zoneType, string zoneName, bool purgeActive)
     {
-        if (purgeActive)
+        // Admin and trader zones stay protected during the Purge, so show them instead of PURGE.
+        if (purgeActive && zoneType != "admin" && zoneType != "trader")
         {
             if (m_Panel)
             {
@@ -275,6 +286,67 @@ class SentinelUIZoneStatusHUD
                 m_Zone.SetText("SAFE ZONE");
             }
         }
+
+        m_FitFrames = 3;
+    }
+
+    void Update()
+    {
+        if (m_FitFrames <= 0)
+        {
+            return;
+        }
+        m_FitFrames--;
+        FitToText();
+    }
+
+    // Widen the card so long zone names from Zone Designer are not cut off; never narrower than the original card.
+    protected void FitToText()
+    {
+        if (!m_Panel || !m_Status || !m_Zone)
+        {
+            return;
+        }
+
+        int screenW, screenH;
+        GetScreenSize(screenW, screenH);
+        if (screenW <= 0)
+        {
+            return;
+        }
+
+        int zoneW, zoneH, statusW, statusH;
+        m_Zone.GetTextSize(zoneW, zoneH);
+        m_Status.GetTextSize(statusW, statusH);
+        int textW = zoneW;
+        if (statusW > textW)
+        {
+            textW = statusW;
+        }
+        if (textW <= 0)
+        {
+            return;
+        }
+
+        float baseW = CARD_WIDTH * screenW;
+        float cardW = baseW * TEXT_LEFT + textW + baseW * TEXT_RIGHT_PAD;
+        cardW = Math.Max(baseW, Math.Min(cardW, CARD_MAX_SCREEN * screenW));
+        float cardFrac = cardW / screenW;
+        m_Panel.SetPos((1.0 - cardFrac) / 2.0, CARD_TOP);
+        m_Panel.SetSize(cardFrac, CARD_HEIGHT);
+
+        // Children are sized relative to the card; keep the icon and text margin the same size in pixels.
+        float k = baseW / cardW;
+        float textFrac = 1.0 - (TEXT_LEFT + TEXT_RIGHT_PAD) * k;
+        if (m_Icon)
+        {
+            m_Icon.SetPos(0.035 * k, 0.14);
+            m_Icon.SetSize(0.25 * k, 0.72);
+        }
+        m_Status.SetPos(TEXT_LEFT * k, 0.10);
+        m_Status.SetSize(textFrac, 0.47);
+        m_Zone.SetPos(TEXT_LEFT * k, 0.54);
+        m_Zone.SetSize(textFrac, 0.27);
     }
 }
 
@@ -354,6 +426,8 @@ modded class MissionGameplay
                 m_SentinelUIPurgeOverlay.ApplyState(SentinelUIPurgeState.GetLastKind(), SentinelUIPurgeState.GetCountdownSeconds(), SentinelUIPurgeState.GetEventName());
             }
         }
+
+        m_SentinelUIZoneStatusHUD.Update();
 
         if (m_SentinelUIPurgeOverlay)
         {

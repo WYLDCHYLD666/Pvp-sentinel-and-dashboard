@@ -4,6 +4,7 @@ modded class PlayerBase
     protected string m_SentinelLastDamageSourceType = "";
     protected int m_SentinelLastDamageType = -1;
     protected int m_SentinelLastDamageTime = 0;
+    protected bool m_SentinelDeathReported = false;
 
     override void EEHitBy(TotalDamageResult damageResult, int damageType, EntityAI source, int component, string dmgZone, string ammo, vector modelPos, float speedCoef)
     {
@@ -183,6 +184,27 @@ modded class PlayerBase
         return "unknown";
     }
 
+    protected bool SentinelHasDeathEvidence(string cause, float energy, float water, float blood, int chemicalAgentCount)
+    {
+        if (cause != "unknown")
+        {
+            return true;
+        }
+
+        if (energy <= 0.0 || water <= 0.0 || blood <= 0.0 || chemicalAgentCount > 0)
+        {
+            return true;
+        }
+
+        if (!GetGame() || m_SentinelLastDamageTime <= 0)
+        {
+            return false;
+        }
+
+        int damageAge = GetGame().GetTime() - m_SentinelLastDamageTime;
+        return damageAge >= 0 && damageAge <= 30000;
+    }
+
     override void EEKilled(Object killer)
     {
         bool isServer = GetGame() && GetGame().IsServer();
@@ -204,6 +226,23 @@ modded class PlayerBase
         int victimChemicalAgentCount = GetSingleAgentCount(eAgents.CHEMICAL_POISON);
         vector victimPosition = GetPosition();
         vector killerPosition = "0 0 0";
+
+        // Some mod stacks re-enter EEKilled while a character is being
+        // initialised. Only emit a Sentinel death after the engine has marked
+        // the player dead, and never twice for the same PlayerBase instance.
+        if (isServer && victimHealth > 0.0)
+        {
+            Print(SentinelConstants.LOG_PREFIX + " death snapshot skipped: victim is still alive health=" + victimHealth.ToString());
+            super.EEKilled(killer);
+            return;
+        }
+
+        if (isServer && m_SentinelDeathReported)
+        {
+            Print(SentinelConstants.LOG_PREFIX + " death snapshot skipped: already reported for this player instance");
+            super.EEKilled(killer);
+            return;
+        }
 
         if (isServer)
         {
@@ -255,6 +294,15 @@ modded class PlayerBase
             {
                 killerResolution = killerResolution + "; self kill";
             }
+
+            if (!SentinelHasDeathEvidence(cause, victimEnergy, victimWater, victimBlood, victimChemicalAgentCount))
+            {
+                Print(SentinelConstants.LOG_PREFIX + " death snapshot skipped: unknown death without recent damage or vital evidence");
+                super.EEKilled(killer);
+                return;
+            }
+
+            m_SentinelDeathReported = true;
 
             Print(SentinelConstants.LOG_PREFIX + " death snapshot victim=" + victimName + " (" + victimId + ") killer_type=" + killerType + " resolution=" + killerResolution + " killer=" + killerName + " (" + killerId + ") cause=" + cause + " weapon=" + weaponClass + " distance_m=" + distanceMetres.ToString() + " energy=" + victimEnergy.ToString() + " water=" + victimWater.ToString() + " blood=" + victimBlood.ToString() + " health=" + victimHealth.ToString() + " chemical_agent=" + victimChemicalAgentCount.ToString() + " last_damage_ammo=" + m_SentinelLastDamageAmmo + " last_damage_source=" + m_SentinelLastDamageSourceType + " last_damage_type=" + m_SentinelLastDamageType.ToString() + " last_damage_age_ms=" + (GetGame().GetTime() - m_SentinelLastDamageTime).ToString());
         }

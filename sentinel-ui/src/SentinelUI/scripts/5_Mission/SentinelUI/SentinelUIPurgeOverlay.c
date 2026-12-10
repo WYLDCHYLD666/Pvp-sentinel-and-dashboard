@@ -111,6 +111,8 @@ class SentinelUIPurgeOverlay
         {
             m_DisplaySeconds = 0;
             m_Root.Show(false);
+            // The siren lasts as long as the banner (8 s at Purge start), not the full 18 s sound.
+            StopSiren();
         }
     }
 
@@ -198,6 +200,7 @@ class SentinelUIPurgeOverlay
         if (m_SirenEffect)
         {
             m_SirenEffect.SoundStop();
+            SEffectManager.DestroyEffect(m_SirenEffect);
             m_SirenEffect = null;
         }
     }
