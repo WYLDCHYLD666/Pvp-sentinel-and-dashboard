@@ -490,7 +490,7 @@ class SentinelEventStore
         s_EventDistances.Insert(0.0);
         s_EventKillerPositions.Insert("0 0 0");
         s_EventVictimPositions.Insert(victimPosition);
-        InsertEmptyContext();
+        InsertZoneContext(victimPosition);
         s_NextSequence++;
 
         EnforceRetentionLimit();
@@ -514,7 +514,7 @@ class SentinelEventStore
         s_EventDistances.Insert(distanceMetres);
         s_EventKillerPositions.Insert(killerPosition);
         s_EventVictimPositions.Insert(victimPosition);
-        InsertEmptyContext();
+        InsertZoneContext(victimPosition);
         s_NextSequence++;
 
         EnforceRetentionLimit();
@@ -556,6 +556,27 @@ class SentinelEventStore
         EnforceRetentionLimit();
         WriteEventsFile();
         Print(SentinelConstants.LOG_PREFIX + " event " + eventType + " player=" + playerName + " zone=" + zoneId + " reason=" + reason);
+    }
+
+    // Deaths and kills are filed under the zone where the victim died (none outside every zone).
+    private static void InsertZoneContext(vector position)
+    {
+        SentinelZoneDefinition zone = SentinelPvPZoneManager.GetInstance().GetWinningZone(position);
+
+        if (!zone)
+        {
+            InsertEmptyContext();
+            return;
+        }
+
+        s_EventZoneIds.Insert(zone.id);
+        s_EventZoneNames.Insert(zone.name);
+        s_EventZoneTypes.Insert(zone.type);
+        s_EventZonePriorities.Insert(zone.priority);
+        s_EventRuleIds.Insert("");
+        s_EventReasons.Insert("");
+        s_EventWarningCounts.Insert(0);
+        InsertEmptyAsset();
     }
 
     private static void InsertEmptyContext()
@@ -698,6 +719,17 @@ class SentinelEventStore
         return value;
     }
 
+    // Zone the kill/death happened in (empty strings when outside every zone); always the event's last field.
+    private static void WriteZone(FileHandle file, int i)
+    {
+        FPrintln(file, "      \"zone\": {");
+        FPrintln(file, "        \"id\": \"" + EscapeJson(s_EventZoneIds.Get(i)) + "\",");
+        FPrintln(file, "        \"name\": \"" + EscapeJson(s_EventZoneNames.Get(i)) + "\",");
+        FPrintln(file, "        \"type\": \"" + EscapeJson(s_EventZoneTypes.Get(i)) + "\",");
+        FPrintln(file, "        \"priority\": " + s_EventZonePriorities.Get(i).ToString());
+        FPrintln(file, "      }");
+    }
+
     private static void WritePosition(FileHandle file, string fieldName, vector position, bool trailingComma)
     {
         string suffix = "";
@@ -817,7 +849,8 @@ class SentinelEventStore
                 FPrintln(file, "        \"id\": \"" + EscapeJson(s_EventPlayerIds.Get(i)) + "\"");
                 FPrintln(file, "      },");
                 WritePosition(file, "killer_position", s_EventKillerPositions.Get(i), true);
-                WritePosition(file, "victim_position", s_EventVictimPositions.Get(i), false);
+                WritePosition(file, "victim_position", s_EventVictimPositions.Get(i), true);
+                WriteZone(file, i);
             }
             else if (s_EventTypes.Get(i) == "player_died")
             {
@@ -826,7 +859,8 @@ class SentinelEventStore
                 FPrintln(file, "        \"name\": \"" + EscapeJson(s_EventPlayerNames.Get(i)) + "\",");
                 FPrintln(file, "        \"id\": \"" + EscapeJson(s_EventPlayerIds.Get(i)) + "\"");
                 FPrintln(file, "      },");
-                WritePosition(file, "victim_position", s_EventVictimPositions.Get(i), false);
+                WritePosition(file, "victim_position", s_EventVictimPositions.Get(i), true);
+                WriteZone(file, i);
             }
             else if (s_EventTypes.Get(i) == "zone_enter" || s_EventTypes.Get(i) == "zone_exit" || s_EventTypes.Get(i) == "rule_warning_1" || s_EventTypes.Get(i) == "rule_warning_2" || s_EventTypes.Get(i) == "rule_kick")
             {

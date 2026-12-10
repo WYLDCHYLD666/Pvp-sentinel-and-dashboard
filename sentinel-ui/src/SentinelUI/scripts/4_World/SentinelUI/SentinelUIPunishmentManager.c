@@ -14,6 +14,13 @@ class SentinelUIPunishmentManager
             return false;
         }
 
+        // PvP rules are for real players. AI soldiers (Expansion AI) are PlayerBase with no identity:
+        // shooting one is never blocked or punished.
+        if (!victim.GetIdentity())
+        {
+            return false;
+        }
+
         // Purge: the whole map is PvP, except admin and trader zones, which stay protected.
         if (SentinelUIEnforcementState.IsPurgeActive())
         {
