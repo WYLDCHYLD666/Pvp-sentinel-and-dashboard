@@ -29,6 +29,7 @@ try {
     if ($asset === null || $asset['asset_kind'] !== $kind) intelligence_reply(404, ['ok'=>false, 'error'=>'Intelligence asset not found.']);
     if ($action === 'detail') intelligence_reply(200, ['ok'=>true, 'data'=>['asset'=>$asset]]);
     if ($action === 'activity') intelligence_reply(200, ['ok'=>true, 'data'=>['asset'=>$asset, 'activity'=>$store->assetActivity($serverId, $assetId, (int)($_GET['limit'] ?? 50))]]);
+    if ($action === 'raids' && $kind === 'base') intelligence_reply(200, ['ok'=>true, 'data'=>['raids'=>$store->baseRaids($serverId, $assetId, gmdate('c'), (int)($_GET['limit'] ?? 20))]]);
     intelligence_reply(400, ['ok'=>false, 'error'=>'Unsupported intelligence action.']);
 } catch (Throwable $error) {
     error_log('[Sentinel Intelligence] '.$error->getMessage());
