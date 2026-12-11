@@ -427,7 +427,23 @@ SQL;
         $limit = max(1, min(200, (int)($filters['limit'] ?? 50)));
         $stmt = $this->pdo->prepare('SELECT * FROM intelligence_assets WHERE '.implode(' AND ', $where).' ORDER BY last_seen_at DESC, id DESC LIMIT '.$limit);
         $stmt->execute($params);
-        return $stmt->fetchAll();
+        return array_map(fn(array $row) => $this->withOwnerName($row), $stmt->fetchAll());
+    }
+
+    // Territory ownership carries only the owner's id; show the name that id last used on this server.
+    // Ownership itself still comes only from the mod; this only labels an already VERIFIED id.
+    private function withOwnerName(array $asset): array
+    {
+        if (($asset['owner_status'] ?? '') !== 'VERIFIED' || trim((string)($asset['owner_player_name'] ?? '')) !== ''
+            || trim((string)($asset['owner_player_id'] ?? '')) === '') {
+            return $asset;
+        }
+        $stmt = $this->pdo->prepare("SELECT player_name FROM events WHERE server_id=:server_id AND player_id=:player_id
+            AND TRIM(COALESCE(player_name,''))<>'' ORDER BY timestamp_utc DESC LIMIT 1");
+        $stmt->execute(['server_id'=>$asset['server_id'], 'player_id'=>$asset['owner_player_id']]);
+        $name = $stmt->fetchColumn();
+        if ($name !== false) $asset['owner_player_name'] = $name;
+        return $asset;
     }
 
     public function asset(string $serverId, string $assetId): ?array
@@ -435,7 +451,7 @@ SQL;
         $stmt = $this->pdo->prepare('SELECT * FROM intelligence_assets WHERE server_id=:server_id AND asset_id=:asset_id LIMIT 1');
         $stmt->execute(['server_id'=>$serverId, 'asset_id'=>$assetId]);
         $row = $stmt->fetch();
-        return $row === false ? null : $row;
+        return $row === false ? null : $this->withOwnerName($row);
     }
 
     public function assetActivity(string $serverId, string $assetId, int $limit = 50): array
