@@ -97,6 +97,13 @@ final class SentinelEventStoreDb
 
         $position = is_array($asset['position'] ?? null) ? $asset['position'] : [];
         $now = (string)$event['timestamp_utc'];
+        // Only snapshots carry territory members; an event must not wipe them, or a
+        // teammate's damage would look like a raid until the next snapshot.
+        if (!array_key_exists('territory_member_ids', $asset)) {
+            $prev = $this->asset((string)$event['server_id'], $assetId);
+            $prevMeta = $prev ? json_decode((string)$prev['metadata_json'], true) : null;
+            if (is_array($prevMeta['territory_member_ids'] ?? null)) $asset['territory_member_ids'] = $prevMeta['territory_member_ids'];
+        }
         $params = [
             'server_id'=>$event['server_id'], 'asset_id'=>$assetId, 'asset_kind'=>$kind,
             'class_name'=>$this->nullable($asset['class_name'] ?? null),
@@ -460,6 +467,98 @@ SQL;
         $stmt = $this->pdo->prepare('SELECT * FROM intelligence_asset_activity WHERE server_id=:server_id AND asset_id=:asset_id ORDER BY occurred_at DESC, id DESC LIMIT '.$limit);
         $stmt->execute(['server_id'=>$serverId, 'asset_id'=>$assetId]);
         return $stmt->fetchAll();
+    }
+
+    // A raid session ends after this long without damage (matches the mod's raid_inactivity_seconds).
+    private const RAID_GAP_SECONDS = 900;
+
+    /**
+     * Groups a base's damage windows into sessions, newest first. Built on read from
+     * intelligence_asset_activity, so nothing is stored and old data is covered too.
+     * RAID only when the owner is VERIFIED and someone outside owner + territory members
+     * did damage; owner/members only is OWNER_DAMAGE; anything else stays UNCONFIRMED.
+     */
+    public function baseRaids(string $serverId, string $assetId, string $nowUtc, int $limit = 20): array
+    {
+        $asset = $this->asset($serverId, $assetId);
+        if ($asset === null || $asset['asset_kind'] !== 'base') return [];
+
+        $friends = null; // null = owner unknown, so nobody can be called hostile
+        if ($asset['owner_status'] === 'VERIFIED' && trim((string)$asset['owner_player_id']) !== '') {
+            $meta = json_decode((string)$asset['metadata_json'], true);
+            $members = is_array($meta['territory_member_ids'] ?? null) ? $meta['territory_member_ids'] : [];
+            $friends = array_map('strval', array_merge([$asset['owner_player_id']], $members));
+        }
+
+        $stmt = $this->pdo->prepare("SELECT occurred_at, details_json FROM intelligence_asset_activity
+            WHERE server_id=:server_id AND asset_id=:asset_id AND activity_type='base_damage' ORDER BY occurred_at, id");
+        $stmt->execute(['server_id'=>$serverId, 'asset_id'=>$assetId]);
+
+        $sessions = [];
+        $current = null;
+        $lastTs = null;
+        foreach ($stmt->fetchAll() as $row) {
+            $damage = json_decode((string)$row['details_json'], true)['damage'] ?? [];
+            $total = (float)($damage['total'] ?? 0);
+            if ($total <= 0) continue; // protected hits did no damage
+            $ts = (int)strtotime((string)$row['occurred_at']);
+            if ($current === null || $ts - $lastTs > self::RAID_GAP_SECONDS) {
+                if ($current !== null) $sessions[] = $current;
+                $current = ['started_at'=>$row['occurred_at'], 'last_activity_at'=>$row['occurred_at'], 'hits'=>0, 'damage'=>0.0,
+                    'attackers'=>[], 'unidentified_hits'=>false, 'windows'=>0];
+            }
+            $current['last_activity_at'] = $row['occurred_at'];
+            $current['hits'] += (int)($damage['hits'] ?? 0);
+            $current['damage'] += $total;
+            $current['windows']++;
+            $attackers = is_array($damage['attackers'] ?? null) ? $damage['attackers'] : [];
+            if ($attackers === []) $current['unidentified_hits'] = true;
+            foreach ($attackers as $a) {
+                $id = trim((string)($a['id'] ?? ''));
+                if ($id !== '' && !isset($current['attackers'][$id])) $current['attackers'][$id] = ['id'=>$id, 'name'=>(string)($a['name'] ?? '')];
+            }
+            $lastTs = $ts;
+        }
+        if ($current !== null) $sessions[] = $current;
+
+        $purges = $this->purgePeriods($serverId);
+        $now = (int)strtotime($nowUtc);
+        foreach ($sessions as &$s) {
+            $start = (int)strtotime($s['started_at']);
+            $end = (int)strtotime($s['last_activity_at']) + self::RAID_GAP_SECONDS;
+            $s['status'] = $end > $now ? 'ongoing' : 'ended';
+            $s['ended_at'] = $end > $now ? null : gmdate('c', $end);
+            $s['attackers'] = array_values($s['attackers']);
+            usort($s['attackers'], fn($a, $b) => strcmp($a['name'], $b['name']));
+            $ids = array_column($s['attackers'], 'id');
+            if ($friends === null || $ids === []) $s['classification'] = 'UNCONFIRMED';
+            elseif (array_diff($ids, $friends) !== []) $s['classification'] = 'RAID';
+            else $s['classification'] = $s['unidentified_hits'] ? 'UNCONFIRMED' : 'OWNER_DAMAGE';
+            $s['during_purge'] = false;
+            $last = (int)strtotime($s['last_activity_at']);
+            foreach ($purges as [$pStart, $pEnd]) {
+                if ($start <= ($pEnd ?? PHP_INT_MAX) && $last >= $pStart) { $s['during_purge'] = true; break; }
+            }
+        }
+        unset($s);
+        return array_slice(array_reverse($sessions), 0, max(1, min(100, $limit)));
+    }
+
+    // [start, end|null] Purge periods from purge_started / purge_ended events.
+    private function purgePeriods(string $serverId): array
+    {
+        $stmt = $this->pdo->prepare("SELECT event_type, timestamp_utc FROM events WHERE server_id=:server_id
+            AND event_type IN ('purge_started','purge_ended') ORDER BY timestamp_utc, id");
+        $stmt->execute(['server_id'=>$serverId]);
+        $periods = [];
+        $open = null;
+        foreach ($stmt->fetchAll() as $row) {
+            $ts = (int)strtotime((string)$row['timestamp_utc']);
+            if ($row['event_type'] === 'purge_started') { if ($open === null) $open = $ts; }
+            elseif ($open !== null) { $periods[] = [$open, $ts]; $open = null; }
+        }
+        if ($open !== null) $periods[] = [$open, null];
+        return $periods;
     }
 
     public function analytics(string $serverId, string $sinceUtc): array
