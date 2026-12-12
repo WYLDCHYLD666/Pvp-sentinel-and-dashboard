@@ -69,6 +69,16 @@ class SentinelUIRestartOverlay
             return;
         }
 
+        // The last seconds are voiced locally: 7, 5, 3, then "restarting now" when the count runs out.
+        if (remaining == 7 || remaining == 5 || remaining == 3)
+        {
+            PlaySoundSet("SentinelUI_Restart_" + remaining.ToString() + "s_SoundSet");
+        }
+        else if (remaining <= 0 && m_Shown >= 1)
+        {
+            PlaySoundSet("SentinelUI_Restart_now_SoundSet");
+        }
+
         m_Shown = remaining;
 
         if (remaining <= 0)
@@ -102,7 +112,11 @@ class SentinelUIRestartOverlay
             return;
         }
 
-        string soundSet = "SentinelUI_Restart_" + step.ToString() + "_SoundSet";
+        PlaySoundSet("SentinelUI_Restart_" + step.ToString() + "_SoundSet");
+    }
+
+    protected void PlaySoundSet(string soundSet)
+    {
         PlayerBase player = PlayerBase.Cast(GetGame().GetPlayer());
 
         if (!player || !GetGame().ConfigIsExisting("CfgSoundSets " + soundSet))

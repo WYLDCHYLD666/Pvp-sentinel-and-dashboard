@@ -17,6 +17,7 @@ PanelWidgetClass SentinelUIZoneStatusRoot
             vexactpos 0
             hexactsize 0
             vexactsize 0
+            style rover_sim_colorable
             color 0.025 0.18 0.10 0.90
             {
                 ImageWidgetClass SentinelUIZoneStatusIcon

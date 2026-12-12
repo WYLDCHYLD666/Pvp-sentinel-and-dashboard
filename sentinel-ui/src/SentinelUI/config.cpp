@@ -18,7 +18,7 @@ class CfgMods
         dir = "SentinelUI";
         name = "Sentinel UI";
         author = "Sentinel Project";
-        version = "0.5.0-sentinel-ui";
+        version = "0.5.4-sentinel-ui";
         type = "mod";
         dependencies[] = {"Game", "World", "Mission"};
 
@@ -61,6 +61,10 @@ class CfgSoundShaders
     class SentinelUI_Restart_60_SoundShader { samples[] = {{"SentinelUI\sounds\restart_60", 1}}; volume = 1; range = 50; limitation = 0; };
     class SentinelUI_Restart_30_SoundShader { samples[] = {{"SentinelUI\sounds\restart_30", 1}}; volume = 1; range = 50; limitation = 0; };
     class SentinelUI_Restart_10_SoundShader { samples[] = {{"SentinelUI\sounds\restart_10", 1}}; volume = 1; range = 50; limitation = 0; };
+    class SentinelUI_Restart_7s_SoundShader { samples[] = {{"SentinelUI\sounds\restart_7s", 1}}; volume = 1; range = 50; limitation = 0; };
+    class SentinelUI_Restart_5s_SoundShader { samples[] = {{"SentinelUI\sounds\restart_5s", 1}}; volume = 1; range = 50; limitation = 0; };
+    class SentinelUI_Restart_3s_SoundShader { samples[] = {{"SentinelUI\sounds\restart_3s", 1}}; volume = 1; range = 50; limitation = 0; };
+    class SentinelUI_Restart_now_SoundShader { samples[] = {{"SentinelUI\sounds\restart_now", 1}}; volume = 1; range = 50; limitation = 0; };
 };
 
 class CfgSoundSets
@@ -79,4 +83,8 @@ class CfgSoundSets
     class SentinelUI_Restart_60_SoundSet { soundShaders[] = {"SentinelUI_Restart_60_SoundShader"}; volumeFactor = 1; frequencyFactor = 1; spatial = 0; };
     class SentinelUI_Restart_30_SoundSet { soundShaders[] = {"SentinelUI_Restart_30_SoundShader"}; volumeFactor = 1; frequencyFactor = 1; spatial = 0; };
     class SentinelUI_Restart_10_SoundSet { soundShaders[] = {"SentinelUI_Restart_10_SoundShader"}; volumeFactor = 1; frequencyFactor = 1; spatial = 0; };
+    class SentinelUI_Restart_7s_SoundSet { soundShaders[] = {"SentinelUI_Restart_7s_SoundShader"}; volumeFactor = 1; frequencyFactor = 1; spatial = 0; };
+    class SentinelUI_Restart_5s_SoundSet { soundShaders[] = {"SentinelUI_Restart_5s_SoundShader"}; volumeFactor = 1; frequencyFactor = 1; spatial = 0; };
+    class SentinelUI_Restart_3s_SoundSet { soundShaders[] = {"SentinelUI_Restart_3s_SoundShader"}; volumeFactor = 1; frequencyFactor = 1; spatial = 0; };
+    class SentinelUI_Restart_now_SoundSet { soundShaders[] = {"SentinelUI_Restart_now_SoundShader"}; volumeFactor = 1; frequencyFactor = 1; spatial = 0; };
 };
