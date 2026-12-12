@@ -22,6 +22,8 @@ class SentinelUIScheduleConfig
     bool enabled;
     string updated_at;
     ref array<ref SentinelUIScheduleProfile> profiles;
+    bool restart_warnings;
+    ref array<string> restart_times;
 }
 
 class SentinelUIScheduleStateData
@@ -67,6 +69,9 @@ class SentinelUIScheduleBridge
     protected int m_ConsecutiveFailures;
     protected int m_ActiveUntilEpoch;
     protected string m_LastPayloadFingerprint;
+    protected bool m_RestartWarnings;
+    protected ref array<string> m_RestartTimes;
+    protected int m_LastRestartStep;
 
     static SentinelUIScheduleBridge GetInstance()
     {
@@ -87,6 +92,7 @@ class SentinelUIScheduleBridge
 
         m_Initialized = true;
 
+        SentinelUIRestartWarning.SelfCheck();
         PollNow();
         GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).CallLater(SentinelUIScheduleBridge.PollTick, POLL_INTERVAL_MS, true);
         GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).CallLater(SentinelUIScheduleBridge.CountdownTick, COUNTDOWN_TICK_MS, true);
@@ -101,6 +107,7 @@ class SentinelUIScheduleBridge
     static void CountdownTick()
     {
         GetInstance().UpdateCountdown();
+        GetInstance().UpdateRestartWarning();
     }
 
     protected void PollNow()
@@ -155,6 +162,12 @@ class SentinelUIScheduleBridge
         }
 
         m_LastPayloadFingerprint = fingerprint;
+
+        if (response.data.config)
+        {
+            m_RestartWarnings = response.data.config.restart_warnings;
+            m_RestartTimes = response.data.config.restart_times;
+        }
 
         m_ConsecutiveFailures = 0;
 
@@ -390,6 +403,43 @@ class SentinelUIScheduleBridge
         }
 
         SendToPlayer(player, SentinelUIZoneProtocol.KIND_PURGE_SYNC, activeValue, m_EventName);
+
+        // A player joining mid-countdown gets the banner straight away instead of at the next announcement.
+        int restartRemaining = RestartSecondsRemaining();
+
+        if (m_LastRestartStep > 0 && restartRemaining >= 0)
+        {
+            SendToPlayer(player, SentinelUIZoneProtocol.KIND_RESTART_WARNING, restartRemaining, "");
+        }
+    }
+
+    protected int RestartSecondsRemaining()
+    {
+        if (!m_RestartWarnings || !m_RestartTimes)
+        {
+            return -1;
+        }
+
+        return SentinelUIRestartWarning.SecondsUntilNextRestart(m_RestartTimes, GetUtcEpochNow() % 86400);
+    }
+
+    protected void UpdateRestartWarning()
+    {
+        int remaining = RestartSecondsRemaining();
+        int step = SentinelUIRestartWarning.StepFor(remaining);
+
+        if (step == m_LastRestartStep)
+        {
+            return;
+        }
+
+        m_LastRestartStep = step;
+
+        if (step > 0)
+        {
+            Broadcast(SentinelUIZoneProtocol.KIND_RESTART_WARNING, remaining, "");
+            Print("[SentinelUI] restart warning seconds=" + remaining.ToString());
+        }
     }
 
     protected void Broadcast(int kind, int value, string eventName)

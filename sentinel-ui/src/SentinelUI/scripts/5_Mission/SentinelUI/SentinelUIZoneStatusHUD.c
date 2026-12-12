@@ -355,6 +355,7 @@ modded class MissionGameplay
     protected ref SentinelUIZoneStatusHUD m_SentinelUIZoneStatusHUD;
     protected ref SentinelUIPurgeOverlay m_SentinelUIPurgeOverlay;
     protected ref SentinelUIPunishmentOverlay m_SentinelUIPunishmentOverlay;
+    protected ref SentinelUIRestartOverlay m_SentinelUIRestartOverlay;
     protected ref SentinelUIWelcomeMenu m_SentinelUIWelcomeMenu;
     protected int m_SentinelUIZoneSequence = -1;
     protected int m_SentinelUIPurgeSequence = -1;
@@ -400,6 +401,12 @@ modded class MissionGameplay
             if (!m_SentinelUIPunishmentOverlay.Init())
             {
                 m_SentinelUIPunishmentOverlay = null;
+            }
+
+            m_SentinelUIRestartOverlay = new SentinelUIRestartOverlay();
+            if (!m_SentinelUIRestartOverlay.Init())
+            {
+                m_SentinelUIRestartOverlay = null;
             }
 
             SentinelUIMapZoneStore.RequestFromServer();
@@ -450,6 +457,11 @@ modded class MissionGameplay
             m_SentinelUIPunishmentOverlay.Update(timeslice);
         }
 
+        if (m_SentinelUIRestartOverlay)
+        {
+            m_SentinelUIRestartOverlay.Update();
+        }
+
         // Wait until no other menu (inventory, map) is open, so the rules are not hidden behind it.
         if (SentinelUIWelcomeState.HasPending() && !GetGame().GetUIManager().GetMenu())
         {
@@ -479,6 +491,12 @@ modded class MissionGameplay
             m_SentinelUIPunishmentOverlay = null;
         }
 
+        if (m_SentinelUIRestartOverlay)
+        {
+            m_SentinelUIRestartOverlay.Destroy();
+            m_SentinelUIRestartOverlay = null;
+        }
+
         m_SentinelUIWelcomeMenu = null;
         m_SentinelUIZoneSequence = -1;
         m_SentinelUIPurgeSequence = -1;
@@ -486,6 +504,7 @@ modded class MissionGameplay
         SentinelUIMapZoneStore.Reset();
         SentinelUIPurgeState.Reset();
         SentinelUIPunishmentState.Reset();
+        SentinelUIRestartState.Reset();
         super.OnMissionFinish();
     }
 }

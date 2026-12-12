@@ -16,6 +16,7 @@ class SentinelUIZoneProtocol
     static const int KIND_PURGE_START = 21;
     static const int KIND_PURGE_END = 22;
     static const int KIND_PURGE_SYNC = 23;
+    static const int KIND_RESTART_WARNING = 30;
 }
 
 class SentinelUIPunishmentState
@@ -368,6 +369,13 @@ modded class PlayerBase
             if (!ctx.Read(purgePayload))
             {
                 Print("[SentinelUI] unable to read Purge state RPC");
+                return;
+            }
+
+            if (purgePayload.param1 == SentinelUIZoneProtocol.KIND_RESTART_WARNING)
+            {
+                SentinelUIRestartState.Apply(purgePayload.param2);
+                Print("[SentinelUI] restart warning received seconds=" + purgePayload.param2.ToString());
                 return;
             }
 

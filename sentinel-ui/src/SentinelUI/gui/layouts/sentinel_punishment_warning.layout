@@ -17,6 +17,7 @@ PanelWidgetClass SentinelUIPunishmentRoot
             vexactpos 0
             hexactsize 0
             vexactsize 0
+            style rover_sim_colorable
             color 0.16 0.09 0.01 0.95
             {
                 PanelWidgetClass SentinelUIPunishmentAccent
@@ -28,6 +29,7 @@ PanelWidgetClass SentinelUIPunishmentRoot
                     vexactpos 0
                     hexactsize 0
                     vexactsize 0
+                    style rover_sim_colorable
                     color 1 0.62 0.08 1
                 }
                 ImageWidgetClass SentinelUIPunishmentIcon

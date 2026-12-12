@@ -1,0 +1,110 @@
+PanelWidgetClass SentinelUIRestartRoot
+{
+    ignorepointer 1
+    position 0 0
+    size 1 1
+    hexactpos 0
+    vexactpos 0
+    hexactsize 0
+    vexactsize 0
+    {
+        PanelWidgetClass SentinelUIRestartPanel
+        {
+            ignorepointer 1
+            position 0.38 0.045
+            size 0.24 0.042
+            hexactpos 0
+            vexactpos 0
+            hexactsize 0
+            vexactsize 0
+            style rover_sim_colorable
+            color 0.86 0.08 0.08 1
+            {
+                PanelWidgetClass SentinelUIRestartLeft
+                {
+                    ignorepointer 1
+                    position 0.012 0.12
+                    size 0.47 0.76
+                    hexactpos 0
+                    vexactpos 0
+                    hexactsize 0
+                    vexactsize 0
+                    style rover_sim_colorable
+                    color 1 0.6 0.16 1
+                    {
+                        ImageWidgetClass SentinelUIRestartIcon
+                        {
+                            ignorepointer 1
+                            position 0.03 0.08
+                            size 0.2 0.84
+                            hexactpos 0
+                            vexactpos 0
+                            hexactsize 0
+                            vexactsize 0
+                            fixaspect fixheight
+                            image0 "SentinelUI/gui/icons/warning_ca.paa"
+                            mode blend
+                            "src alpha" 1
+                            stretch 1
+                            filter 1
+                            color 0.55 0.02 0.02 1
+                        }
+
+                        TextWidgetClass SentinelUIRestartTitle
+                        {
+                            ignorepointer 1
+                            position 0.26 0.14
+                            size 0.7 0.72
+                            text "RESTART"
+                            font "gui/fonts/sdf_MetronBook24"
+                            text_proportional 1
+                            text_halign center
+                            text_valign center
+                            color 0.1 0.02 0.02 1
+                        }
+                    }
+                }
+
+                TextWidgetClass SentinelUIRestartValue
+                {
+                    ignorepointer 1
+                    position 0.485 0
+                    size 0.13 1
+                    text "5"
+                    font "gui/fonts/sdf_MetronBook24"
+                    text_proportional 1
+                    text_halign center
+                    text_valign center
+                    color 1 1 1 1
+                }
+
+                PanelWidgetClass SentinelUIRestartRight
+                {
+                    ignorepointer 1
+                    position 0.62 0.12
+                    size 0.368 0.76
+                    hexactpos 0
+                    vexactpos 0
+                    hexactsize 0
+                    vexactsize 0
+                    style rover_sim_colorable
+                    color 1 0.6 0.16 1
+                    {
+                        TextWidgetClass SentinelUIRestartUnit
+                        {
+                            ignorepointer 1
+                            position 0.07 0.14
+                            size 0.86 0.72
+                            text "MINUTES"
+                            font "gui/fonts/sdf_MetronBook24"
+                            text_proportional 1
+                            text_halign center
+                            text_valign center
+                            color 0.1 0.02 0.02 1
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -17,6 +17,7 @@ PanelWidgetClass SentinelUIPurgeRoot
             vexactpos 0
             hexactsize 0
             vexactsize 0
+            style rover_sim_colorable
             color 0.18 0.01 0.02 0.94
             {
                 PanelWidgetClass SentinelUIPurgeAccent
@@ -28,6 +29,7 @@ PanelWidgetClass SentinelUIPurgeRoot
                     vexactpos 0
                     hexactsize 0
                     vexactsize 0
+                    style rover_sim_colorable
                     color 0.95 0.06 0.08 1
                 }
 
