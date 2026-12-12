@@ -491,7 +491,7 @@ SQL;
         }
 
         $stmt = $this->pdo->prepare("SELECT occurred_at, details_json FROM intelligence_asset_activity
-            WHERE server_id=:server_id AND asset_id=:asset_id AND activity_type='base_damage' ORDER BY occurred_at, id");
+            WHERE server_id=:server_id AND asset_id=:asset_id AND activity_type IN ('base_damage','base_object_destroyed') ORDER BY occurred_at, id");
         $stmt->execute(['server_id'=>$serverId, 'asset_id'=>$assetId]);
 
         $sessions = [];
@@ -499,19 +499,27 @@ SQL;
         $lastTs = null;
         foreach ($stmt->fetchAll() as $row) {
             $damage = json_decode((string)$row['details_json'], true)['damage'] ?? [];
+            $part = trim((string)($damage['part'] ?? ''));
             $total = (float)($damage['total'] ?? 0);
-            if ($total <= 0) continue; // protected hits did no damage
+            if ($part === '' && $total <= 0) continue; // protected hits did no damage; older whole-object kills name no part
             $ts = (int)strtotime((string)$row['occurred_at']);
             if ($current === null || $ts - $lastTs > self::RAID_GAP_SECONDS) {
                 if ($current !== null) $sessions[] = $current;
                 $current = ['started_at'=>$row['occurred_at'], 'last_activity_at'=>$row['occurred_at'], 'hits'=>0, 'damage'=>0.0,
-                    'attackers'=>[], 'unidentified_hits'=>false, 'windows'=>0];
+                    'attackers'=>[], 'unidentified_hits'=>false, 'windows'=>0, 'parts_destroyed'=>[], 'destroyed'=>[]];
             }
             $current['last_activity_at'] = $row['occurred_at'];
-            $current['hits'] += (int)($damage['hits'] ?? 0);
-            $current['damage'] += $total;
-            $current['windows']++;
             $attackers = is_array($damage['attackers'] ?? null) ? $damage['attackers'] : [];
+            if ($part !== '') {
+                $kind = (string)($damage['part_kind'] ?? 'other');
+                $current['parts_destroyed'][$kind] = ($current['parts_destroyed'][$kind] ?? 0) + 1;
+                $current['destroyed'][] = ['at'=>$row['occurred_at'], 'part'=>$part, 'kind'=>$kind,
+                    'by'=>$attackers === [] ? null : (string)($attackers[0]['name'] ?? ''), 'evidence'=>(string)($damage['attacker_evidence'] ?? 'unknown')];
+            } else {
+                $current['hits'] += (int)($damage['hits'] ?? 0);
+                $current['damage'] += $total;
+                $current['windows']++;
+            }
             if ($attackers === []) $current['unidentified_hits'] = true;
             foreach ($attackers as $a) {
                 $id = trim((string)($a['id'] ?? ''));
