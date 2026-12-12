@@ -14,7 +14,7 @@ $store->insert(event_row('a2','2026-09-29T11:00:00Z','alpha','charlie',null,'NWA
 $store->insert(event_row('a3','2026-09-29T12:00:00Z','bravo','alpha',150.0,'VYBOR','AKM'));
 $other=event_row('b1','2026-09-29T12:00:00Z','other','victim',999.0,'OTHER','OTHER');$other['server_id']='server-b';$store->insert($other);
 $summary=$store->combatSummary('server-a','2026-09-29T12:30:00Z');
-check_analytics($summary['kills_today']===3,'server-scoped kills today');check_analytics($summary['longest_pvp_kill']===300.0,'longest kill excludes other server');check_analytics($summary['average_pvp_kill_distance']===225.0,'average distance excludes null');check_analytics($summary['most_active_pvp_zone']['label']==='NWAF','zone aggregate');check_analytics($summary['most_used_weapon']['label']==='M4A1','weapon aggregate');
+check_analytics($summary['kills_today']===3,'server-scoped kills today');check_analytics($summary['longest_pvp_kill']===300.0,'longest kill excludes other server');check_analytics($summary['average_pvp_kill_distance']===225.0,'average distance excludes null');check_analytics($summary['most_active_pvp_zone']['label']==='NWAF','zone aggregate');check_analytics($summary['most_used_weapon']['label']==='AKM','weapon aggregate: a 1-1 tie (M4A1, AKM) goes to the first name alphabetically, like zones');
 $series=$store->combatTimeSeries('server-a','24h','2026-09-29T12:30:00Z');check_analytics(count($series['kills'])===3,'hourly aggregate');
 $zones=$store->zoneCombat('server-a','2026-09-29T00:00:00Z');check_analytics($zones[0]['zone_name']==='NWAF' && $zones[0]['kills']===2,'zone analytics ordering');
 $weapons=$store->weaponCombat('server-a','2026-09-29T00:00:00Z');check_analytics(count($weapons)===3,'weapon analytics preserves unknown');
