@@ -16,6 +16,13 @@ if (!function_exists('sentinel_authorize_server')) event_reply(503,['ok'=>false,
 $serverId=preg_replace('/[^A-Za-z0-9_-]/','',(string)($_GET['server']??''));
 if ($serverId==='' || !sentinel_authorize_server($serverId,'events.read')) event_reply(403,['ok'=>false,'error'=>'You are not authorised to access this server.']);
 
+// Event-pull health: times only, never the error text.
+if ((string)($_GET['action']??'')==='pull-health') {
+    require_once dirname(__DIR__).'/lib/PullHealth.php';
+    $private=dirname(__DIR__,3).'/dashboard-auth/.private';
+    event_reply(200,['ok'=>true,'data'=>sentinel_pull_health(sentinel_file_time("$private/event-source/$serverId/events.json"),sentinel_file_time("$private/pull-events-errors.log"),time())]);
+}
+
 try {
     $store=new SentinelEventStoreDb(
         getenv('SENTINEL_EVENT_DB') ?: dirname(__DIR__).'/storage/events.sqlite',
