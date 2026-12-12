@@ -78,6 +78,12 @@ final class SentinelEventStoreDb
         if (self::isLegacyScope((string)($asset['identity_scope'] ?? ''))) {
             return;
         }
+        // Anything seen before a declared wipe belongs to the old world (see declareWipe).
+        $wipeTag = $this->wipeTag((string)$event['server_id'], (string)$event['timestamp_utc']);
+        if ($wipeTag !== '') {
+            $assetId .= $wipeTag;
+            if (!in_array($asset['state'] ?? '', ['destroyed', 'stored'], true)) $asset['state'] = 'removed';
+        }
 
         $ownerStatus = strtoupper(trim((string)($asset['owner_status'] ?? 'UNKNOWN')));
         if (!in_array($ownerStatus, ['VERIFIED', 'ASSOCIATED', 'UNKNOWN'], true)) {
@@ -246,6 +252,11 @@ SQL;
         if (($kind !== 'base' && $kind !== 'vehicle') || $assetId === '' || self::isLegacyScope((string)($asset['identity_scope'] ?? ''))) {
             return;
         }
+        $wipeTag = $this->wipeTag($serverId, $observedAtUtc);
+        if ($wipeTag !== '') {
+            $assetId .= $wipeTag;
+            if (!in_array($asset['state'] ?? '', ['destroyed', 'stored'], true)) $asset['state'] = 'removed';
+        }
         $ownerStatus = strtoupper(trim((string)($asset['owner_status'] ?? 'UNKNOWN')));
         if (!in_array($ownerStatus, ['VERIFIED', 'ASSOCIATED', 'UNKNOWN'], true)) {
             $ownerStatus = 'UNKNOWN';
@@ -280,6 +291,7 @@ SQL;
         if (!in_array($state, ['destroyed', 'stored', 'removed'], true) || trim($assetId) === '') {
             return;
         }
+        $assetId .= $this->wipeTag($serverId, $atUtc);
         $this->pdo->prepare('UPDATE intelligence_assets
             SET state=:state, last_seen_at=MAX(last_seen_at, :at)
             WHERE server_id=:server_id AND asset_id=:asset_id AND last_seen_at <= :at')
@@ -347,6 +359,69 @@ SQL;
         }
         $value = trim((string)$value);
         return $value === '' ? null : $value;
+    }
+
+    // Declared wipes (2026-12-12). A wipe deletes bases and vehicles in game, and the mod never reports
+    // them gone, and Expansion reuses territory numbers. So everything seen before a wipe is kept under
+    // "<id>@wipe-YYYYMMDD-HHMM", marked removed, and a new base with the same number starts clean.
+    // The rule lives in the projection (wipeTag), so a rebuild from events keeps it.
+    private $wipeTimes = [];
+
+    private function wipeTag(string $serverId, string $atUtc): string
+    {
+        if (!isset($this->wipeTimes[$serverId])) {
+            $stmt = $this->pdo->prepare("SELECT timestamp_utc FROM events WHERE server_id=:server_id AND event_type='server_wiped' ORDER BY timestamp_utc");
+            $stmt->execute(['server_id'=>$serverId]);
+            $this->wipeTimes[$serverId] = array_map(function ($t) { return (int)strtotime((string)$t); }, $stmt->fetchAll(PDO::FETCH_COLUMN));
+        }
+        $at = (int)strtotime($atUtc);
+        foreach ($this->wipeTimes[$serverId] as $wipe) {
+            if ($at < $wipe) return '@wipe-' . gmdate('Ymd-Hi', $wipe);
+        }
+        return '';
+    }
+
+    public function declareWipe(string $serverId, string $atUtc, bool $dryRun): array
+    {
+        $at = strtotime($atUtc);
+        if ($at === false || trim($serverId) === '') throw new InvalidArgumentException('A server and a valid wipe time are required.');
+        $iso = gmdate('c', $at);
+        $tag = '@wipe-' . gmdate('Ymd-Hi', $at);
+        $stmt = $this->pdo->prepare("SELECT asset_id, first_seen_at FROM intelligence_assets WHERE server_id=:server_id AND asset_id NOT LIKE '%@wipe-%'");
+        $stmt->execute(['server_id'=>$serverId]);
+        $ids = [];
+        foreach ($stmt->fetchAll() as $row) {
+            if ((int)strtotime((string)$row['first_seen_at']) < $at) $ids[] = (string)$row['asset_id'];
+        }
+        $result = ['dry_run'=>$dryRun, 'server_id'=>$serverId, 'at'=>$iso, 'tag'=>$tag, 'assets'=>count($ids)];
+        if ($dryRun) return $result;
+
+        $this->transaction(function () use ($serverId, $iso, $tag, $ids): void {
+            $this->insert(['server_id'=>$serverId, 'source_event_id'=>'server-wiped' . $tag, 'session_id'=>'admin', 'sequence'=>null,
+                'event_type'=>'server_wiped', 'timestamp_utc'=>$iso, 'player_id'=>null, 'player_name'=>null, 'target_player_id'=>null,
+                'target_player_name'=>null, 'x'=>null, 'y'=>null, 'z'=>null, 'target_x'=>null, 'target_y'=>null, 'target_z'=>null,
+                'zone_id'=>null, 'zone_name'=>null, 'weapon_class'=>null, 'weapon_name'=>null, 'distance'=>null, 'reason'=>'declared by an admin',
+                'metadata_json'=>'{}', 'synthetic'=>0, 'ingested_at'=>gmdate('c')]);
+            // Rows with an asset_id and when they happened; activity after the wipe keeps the plain id.
+            $tables = ['intelligence_assets'=>null, 'intelligence_asset_activity'=>'occurred_at', 'intelligence_asset_evidence'=>'observed_at',
+                'intelligence_vehicle_positions'=>'sampled_at', 'intelligence_base_raids'=>'last_activity_at'];
+            $exists = $this->pdo->query("SELECT name FROM sqlite_master WHERE type='table'")->fetchAll(PDO::FETCH_COLUMN);
+            foreach ($tables as $table => $timeColumn) {
+                if (!in_array($table, $exists, true)) continue;
+                $sql = "UPDATE $table SET asset_id=:new WHERE server_id=:server_id AND asset_id=:old"
+                    . ($timeColumn === null ? '' : " AND substr($timeColumn, 1, 19) < substr(:at, 1, 19)");
+                $update = $this->pdo->prepare($sql);
+                foreach ($ids as $id) {
+                    $params = ['new'=>$id . $tag, 'server_id'=>$serverId, 'old'=>$id];
+                    if ($timeColumn !== null) $params['at'] = $iso;
+                    $update->execute($params);
+                }
+            }
+            $this->pdo->prepare("UPDATE intelligence_assets SET state='removed' WHERE server_id=:server_id AND asset_id LIKE :tag AND state='active'")
+                ->execute(['server_id'=>$serverId, 'tag'=>'%' . $tag]);
+        });
+        unset($this->wipeTimes[$serverId]);
+        return $result;
     }
 
     public function transaction(callable $callback)
