@@ -10,9 +10,23 @@ modded class BaseBuildingBase
         if (SentinelAssetIndex.Enabled())
         {
             SentinelDamageAggregator.OnHit(this, SentinelAssetIndex.BaseRecordOf(this), damageResult, source, ammo);
+            PlayerBase attacker = SentinelDamageAggregator.AttackerOf(source);
+            if (attacker && attacker.GetIdentity())
+            {
+                SentinelPartHits.Remember(GetID(), dmgZone, attacker.GetIdentity().GetId(), attacker.GetIdentity().GetName(), ammo, GetGame().GetTime());
+            }
             return;
         }
         SentinelEventStore.RecordBaseActivity(this, "base_damage", PlayerBase.Cast(source));
+    }
+
+    override void OnPartDestroyedServer(Man player, string part_name, int action_id, bool destroyed_by_connected_part = false)
+    {
+        super.OnPartDestroyedServer(player, part_name, action_id, destroyed_by_connected_part);
+        if (GetGame().IsServer())
+        {
+            SentinelPartHits.OnPartDestroyed(this, player, part_name, destroyed_by_connected_part);
+        }
     }
 
     override void EEInit()

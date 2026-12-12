@@ -31,6 +31,18 @@ class SentinelAssetSelfTest
         Check("second_hit_same_window", !SentinelDamageAggregator.Add("selftest", "p", "P", "ammo", 5, 1000));
         Check("new_window_after_30s", SentinelDamageAggregator.Add("selftest", "p", "P", "ammo", 5, 31000));
         SentinelDamageAggregator.Reset();
+        Check("part_kind_gate_before_wall", SentinelPartHits.PartKind("Wall_Gate") == "gate");
+        Check("part_kind_wall", SentinelPartHits.PartKind("wall_metal_up") == "wall" && SentinelPartHits.PartKind("level_1_wall_2_wood_down") == "wall");
+        Check("part_kind_door", SentinelPartHits.PartKind("bbp_door_wood") == "door");
+        Check("part_kind_other", SentinelPartHits.PartKind("level_1_roof") == "other");
+        SentinelPartHits.Remember(-626262, "Wall_Gate", "p:1", "P1", "Bullet_556x45", 0);
+        Check("last_hit_found_within_60s", SentinelPartHits.TakeRecent(-626262, "wall_gate", 30000) != null);
+        Check("last_hit_used_once", SentinelPartHits.TakeRecent(-626262, "wall_gate", 30000) == null);
+        SentinelPartHits.Remember(-626262, "wall_gate", "p:1", "P1", "", 0);
+        Check("last_hit_too_old", SentinelPartHits.TakeRecent(-626262, "wall_gate", 61000) == null);
+        SentinelPartHits.Remember(-626262, "wall_gate", "", "", "", 0);
+        Check("unidentified_hit_not_remembered", SentinelPartHits.TakeRecent(-626262, "wall_gate", 1000) == null);
+        SentinelPartHits.Reset();
         Check("zero_damage_not_reported", !SentinelDamageAggregator.Reportable(0) && SentinelDamageAggregator.Reportable(0.5));
         bool firstKill = SentinelAssetIndex.MarkKilled(-525252);
         bool repeatKill = SentinelAssetIndex.MarkKilled(-525252);
