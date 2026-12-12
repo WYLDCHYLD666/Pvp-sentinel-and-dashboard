@@ -7,6 +7,7 @@ class SentinelUIZoneProtocol
     static const int RPC_RULE_REQUEST = 781947;
     static const int RPC_PURGE_STATE = 781948;
     static const int RPC_PUNISHMENT_WARNING = 781949;
+    static const int RPC_WELCOME = 781950;
     static const int MAP_PROTOCOL_VERSION = 1;
     static const int RULE_PROTOCOL_VERSION = 1;
     static const int KIND_ENTER_PVP = 1;
@@ -303,6 +304,7 @@ modded class PlayerBase
             }
 
             SentinelUIScheduleBridge.GetInstance().SendStateToPlayer(this);
+            SentinelUIWelcome.SendIfFirstTime(this);
             return;
         }
 
@@ -396,6 +398,20 @@ modded class PlayerBase
 
         if (!GetGame() || !GetGame().IsClient())
         {
+            return;
+        }
+
+        if (rpc_type == SentinelUIZoneProtocol.RPC_WELCOME)
+        {
+            Param1<string> welcomePayload;
+
+            if (!ctx.Read(welcomePayload))
+            {
+                Print("[SentinelUI] unable to read welcome RPC");
+                return;
+            }
+
+            SentinelUIWelcomeState.Set(welcomePayload.param1);
             return;
         }
 
