@@ -355,6 +355,7 @@ modded class MissionGameplay
     protected ref SentinelUIZoneStatusHUD m_SentinelUIZoneStatusHUD;
     protected ref SentinelUIPurgeOverlay m_SentinelUIPurgeOverlay;
     protected ref SentinelUIPunishmentOverlay m_SentinelUIPunishmentOverlay;
+    protected ref SentinelUIWelcomeMenu m_SentinelUIWelcomeMenu;
     protected int m_SentinelUIZoneSequence = -1;
     protected int m_SentinelUIPurgeSequence = -1;
     protected int m_SentinelUIPunishmentSequence = -1;
@@ -448,6 +449,14 @@ modded class MissionGameplay
         {
             m_SentinelUIPunishmentOverlay.Update(timeslice);
         }
+
+        // Wait until no other menu (inventory, map) is open, so the rules are not hidden behind it.
+        if (SentinelUIWelcomeState.HasPending() && !GetGame().GetUIManager().GetMenu())
+        {
+            m_SentinelUIWelcomeMenu = new SentinelUIWelcomeMenu();
+            m_SentinelUIWelcomeMenu.SetText(SentinelUIWelcomeState.Take());
+            GetGame().GetUIManager().ShowScriptedMenu(m_SentinelUIWelcomeMenu, null);
+        }
     }
 
     override void OnMissionFinish()
@@ -470,6 +479,7 @@ modded class MissionGameplay
             m_SentinelUIPunishmentOverlay = null;
         }
 
+        m_SentinelUIWelcomeMenu = null;
         m_SentinelUIZoneSequence = -1;
         m_SentinelUIPurgeSequence = -1;
         m_SentinelUIPunishmentSequence = -1;
