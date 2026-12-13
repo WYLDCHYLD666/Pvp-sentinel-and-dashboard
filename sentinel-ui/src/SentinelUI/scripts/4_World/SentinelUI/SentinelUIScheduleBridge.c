@@ -23,6 +23,8 @@ class SentinelUIScheduleConfig
     string updated_at;
     ref array<ref SentinelUIScheduleProfile> profiles;
     bool restart_warnings;
+    // Missing reads as false, so the inventory skin is on unless a server turns it off.
+    bool inventory_skin_disabled;
     ref array<string> restart_times;
 }
 
@@ -70,6 +72,7 @@ class SentinelUIScheduleBridge
     protected int m_ActiveUntilEpoch;
     protected string m_LastPayloadFingerprint;
     protected bool m_RestartWarnings;
+    protected bool m_InventorySkinDisabled;
     protected ref array<string> m_RestartTimes;
     protected int m_LastRestartStep;
 
@@ -167,6 +170,7 @@ class SentinelUIScheduleBridge
         if (response.data.config)
         {
             m_RestartWarnings = response.data.config.restart_warnings;
+            m_InventorySkinDisabled = response.data.config.inventory_skin_disabled;
             m_RestartTimes = response.data.config.restart_times;
         }
 
@@ -387,6 +391,18 @@ class SentinelUIScheduleBridge
             Broadcast(SentinelUIZoneProtocol.KIND_PURGE_START, 0, m_EventName);
             Print("[SentinelUI] Purge started at scheduled transition event=" + m_EventName);
         }
+    }
+
+    void SendSkinToPlayer(PlayerBase player)
+    {
+        if (!player || !player.GetIdentity())
+        {
+            return;
+        }
+
+        bool enabled = !m_InventorySkinDisabled;
+        GetGame().RPCSingleParam(player, SentinelUIZoneProtocol.RPC_SKIN_STATE, new Param1<bool>(enabled), true, player.GetIdentity());
+        Print("[SentinelUI] inventory skin enabled=" + enabled.ToString() + " sent to " + player.GetIdentity().GetName());
     }
 
     void SendStateToPlayer(PlayerBase player)
