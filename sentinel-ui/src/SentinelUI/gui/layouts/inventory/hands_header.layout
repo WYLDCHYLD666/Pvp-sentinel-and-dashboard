@@ -17,7 +17,7 @@ GridSpacerWidgetClass closable_header_root {
   ImageWidgetClass height_wrapper {
    clipchildren 1
    ignorepointer 1
-   color 1 0.62 0.08 0.8
+   color 1 1 1 1
    size 1 48
    halign center_ref
    hexactpos 1
@@ -26,7 +26,7 @@ GridSpacerWidgetClass closable_header_root {
    vexactsize 1
    scaled 1
    fixaspect inside
-   image0 "set:dayz_gui image:inv_header_2"
+   image0 "SentinelUI/gui/textures/skin/header.paa"
    mode blend
    "src alpha" 1
    "no wrap" 1
@@ -34,7 +34,7 @@ GridSpacerWidgetClass closable_header_root {
    {
     TextWidgetClass hands_title {
      ignorepointer 1
-     color 0 0 0 1
+     color 1 1 1 1
      position 0 0
      size 1 0.6
      halign center_ref
@@ -74,7 +74,7 @@ GridSpacerWidgetClass closable_header_root {
        visible 1
        clipchildren 0
        ignorepointer 1
-       color 0 0 0 1
+       color 1 1 1 1
        position 0 0
        size 1 1
        halign right_ref
@@ -92,7 +92,7 @@ GridSpacerWidgetClass closable_header_root {
        visible 0
        clipchildren 0
        ignorepointer 1
-       color 0 0 0 1
+       color 1 1 1 1
        position 0 0
        size 1 1
        halign right_ref

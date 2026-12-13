@@ -47,6 +47,50 @@ FrameWidgetClass inventory_root {
        font "gui/fonts/AmorSerifPro16"
        "text color" 1 1 0 1
        {
+ImageWidgetClass SentinelUILeftArt {
+         ignorepointer 1
+         position 0 20
+         size 576 0.9
+         hexactpos 0
+         vexactpos 1
+         hexactsize 1
+         vexactsize 0
+         priority 100
+         image0 "SentinelUI/gui/textures/skin/panel_side.paa"
+         mode blend
+         "src alpha" 1
+         stretch 1
+        }
+        ImageWidgetClass SentinelUIRightArt {
+         ignorepointer 1
+         position 0 20
+         size 576 0.9
+         halign right_ref
+         hexactpos 0
+         vexactpos 1
+         hexactsize 1
+         vexactsize 0
+         priority 100
+         image0 "SentinelUI/gui/textures/skin/panel_side.paa"
+         mode blend
+         "src alpha" 1
+         stretch 1
+        }
+        ImageWidgetClass SentinelUILogo {
+         ignorepointer 1
+         position 0 0
+         size 208 52
+         halign center_ref
+         hexactpos 1
+         vexactpos 1
+         hexactsize 1
+         vexactsize 1
+         priority 102
+         image0 "SentinelUI/gui/textures/skin/logo.paa"
+         mode blend
+         "src alpha" 1
+         stretch 1
+        }
         PanelWidgetClass LeftPanel {
          clipchildren 1
          ignorepointer 1
@@ -138,6 +182,19 @@ FrameWidgetClass inventory_root {
            scriptclass "SizeToChild"
            "Scrollbar V" 1
            {
+            ImageWidgetClass SentinelUIHandsArt {
+             ignorepointer 1
+             position 0 0
+             size 1 1
+             hexactpos 1
+             vexactpos 1
+             hexactsize 0
+             vexactsize 0
+             image0 "SentinelUI/gui/textures/skin/panel_hands.paa"
+             mode blend
+             "src alpha" 1
+             stretch 1
+            }
             FrameWidgetClass DropzoneX {
              visible 0
              clipchildren 0
