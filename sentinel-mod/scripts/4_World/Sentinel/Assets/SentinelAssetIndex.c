@@ -180,6 +180,7 @@ class SentinelAssetIndex
                 rec.id = SentinelAssetIdentity.VehicleId(car, scope);
                 rec.scope = scope;
             }
+            SentinelVehicleAliases.Forget(SentinelVehicleAliases.GlobalIdHex(car));
             if (rec)
             {
                 rec.state = "destroyed";
@@ -225,7 +226,17 @@ class SentinelAssetIndex
             {
                 return;
             }
-            string next = NextStateOnDelete(false, pendingStore, killed);
+            string gid = SentinelVehicleAliases.GlobalIdHex(CarScript.Cast(entity));
+            bool covering = SentinelVehicleAliases.IsBeingStored(gid);
+            string next = NextStateOnDelete(false, pendingStore || covering, killed);
+            if (next == "stored")
+            {
+                SentinelVehicleAliases.Remember(gid, rec.id);
+            }
+            else if (next == "removed")
+            {
+                SentinelVehicleAliases.Forget(gid);
+            }
             if (next != "")
             {
                 rec.state = next;

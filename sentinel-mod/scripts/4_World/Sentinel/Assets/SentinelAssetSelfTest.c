@@ -56,6 +56,13 @@ class SentinelAssetSelfTest
         Check("store_beats_remove", SentinelAssetIndex.NextStateOnDelete(false, true, false) == "stored");
         Check("plain_delete_removed", SentinelAssetIndex.NextStateOnDelete(false, false, false) == "removed");
         Check("killed_then_delete_no_change", SentinelAssetIndex.NextStateOnDelete(false, false, true) == "");
+
+        // Covered Expansion vehicles keep their Sentinel ID (2026-12-13).
+        Check("alias_wins", SentinelVehicleAliases.Pick("vehicle:p:1-2-3-4", "vehicle:p:9-9-9-9") == "vehicle:p:1-2-3-4");
+        Check("no_alias_uses_engine", SentinelVehicleAliases.Pick("", "vehicle:p:9-9-9-9") == "vehicle:p:9-9-9-9");
+        Check("empty_gid_never_stored", !SentinelVehicleAliases.IsBeingStored(""));
+        SentinelVehicleAliases.Remember("", "vehicle:p:1-2-3-4");
+        Check("empty_gid_not_remembered", SentinelVehicleAliases.Lookup("") == "");
         return s_Failures;
     }
 

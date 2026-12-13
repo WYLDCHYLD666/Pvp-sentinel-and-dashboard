@@ -28,6 +28,8 @@ class SentinelAssetIdentity
         int b1, b2, b3, b4;
         car.GetPersistentID(b1, b2, b3, b4);
         string id = FormatPersistent("vehicle:", b1, b2, b3, b4);
+        // An uncovered Expansion car comes back as a new object; give it its old ID.
+        id = SentinelVehicleAliases.Pick(SentinelVehicleAliases.Lookup(SentinelVehicleAliases.GlobalIdHex(car)), id);
         if (id != "")
         {
             scope = "ENGINE_PERSISTENT";
