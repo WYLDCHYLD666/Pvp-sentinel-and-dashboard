@@ -1,3 +1,5 @@
+// Client only: the dedicated server has no inventory/HUD GUI classes (it fails to compile them).
+#ifndef SERVER
 // Sentinel colours on the quickbar tiles, and health / water / food % under the status icons.
 // The status icons themselves keep DayZ's colours: white, yellow and red show how bad a stat is.
 modded class InventoryGrid
@@ -76,4 +78,5 @@ modded class IngameHud
         w.Show(show && value >= 0);
         w.SetText(value.ToString() + "%");
     }
-}
+}
+#endif

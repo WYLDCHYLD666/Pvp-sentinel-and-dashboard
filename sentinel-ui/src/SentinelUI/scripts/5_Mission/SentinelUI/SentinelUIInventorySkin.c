@@ -1,3 +1,5 @@
+// Client only: the dedicated server has no inventory/HUD GUI classes (it fails to compile them).
+#ifndef SERVER
 // Every DayZ 1.30 inventory class that picks its own layout passes it through SentinelUISkin.Map.
 // A class added by a later DayZ update stays vanilla until it is added here.
 
@@ -216,3 +218,4 @@ modded class MissionGameplay
         SentinelUISkin.CheckLoadable();
     }
 }
+#endif
