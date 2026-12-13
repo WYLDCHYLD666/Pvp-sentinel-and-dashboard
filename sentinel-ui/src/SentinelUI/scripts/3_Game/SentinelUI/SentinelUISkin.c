@@ -1,5 +1,5 @@
 // Sentinel inventory skin switch. The restyled layouts are always used (SentinelUIInventoryLayouts.c);
-// this server setting only turns the quickbar colours and the health/water/food % on or off.
+// this server setting only turns the quickbar colours and the status-icon % and colours on or off.
 class SentinelUISkin
 {
     static const string SKIN_ROOT = "SentinelUI/gui/layouts/inventory/";

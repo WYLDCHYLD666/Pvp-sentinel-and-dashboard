@@ -74,3 +74,10 @@ The user picked approach 1.
 - Exact widget-by-widget styling inside each copied layout, within the palette above.
 - Whether tooltips (`day_z_inventory_new_tooltip*.layout`, loaded directly rather than through `SetLayoutName`) are included. Include them if they can be swapped the same way, otherwise leave them vanilla.
 - How to detect "a Sentinel layout failed to load" for the fallback.
+
+## Changed during DEV testing (2026-12-13)
+
+- **Layout swap method.** Hooking each inventory class's `SetLayoutName` broke the gear column in-game (RightArea could not find `SlotsHeader`). At the user's request it now uses the approach Harks Custom Inventory UI uses, written fresh: a `modded class WidgetLayoutName` points DayZ's 30 PC inventory layouts at our copies.
+- **No automatic fallback, narrower off-switch.** The restyled inventory is always on. `inventory_skin_disabled` now only turns off the quickbar colours and the status-icon % and colours.
+- **Quickbar** is modded from `3_Game`; the client will not compile a modded `InventoryGrid` from `5_Mission`.
+- **Added at the user's request:** our own metal panel art and Sentinel logo (`tools/make-skin-art.ps1`), health/blood/water/food %, and those icons fading green to red.

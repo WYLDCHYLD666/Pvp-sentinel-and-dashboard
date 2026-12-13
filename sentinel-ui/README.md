@@ -42,7 +42,7 @@ Rollback baseline: `SentinelUI-v0.2.8-hatched-zones.zip`.
 ## Sentinel inventory skin (0.6.0)
 
 - The inventory screen uses restyled copies of DayZ's inventory layouts (`gui/layouts/inventory/`), copied from DayZ 1.30. After a DayZ update that changes inventory layouts, recopy them from `dta/gui.pbo` and re-run the colour pass; `tools/check-layout-names.ps1` confirms no widget name was lost.
-- Quickbar tiles get Sentinel colours, and health, water and food show a % under their icons (the server sends the numbers every 2 seconds).
+- Quickbar tiles get Sentinel colours. Health, blood, water and food show a % under their icons (the server sends the numbers every 2 seconds), and those icons fade green (100%) to red (0%).
 - The restyled inventory is always on (`WidgetLayoutName` points DayZ at our copies). `"inventory_skin_disabled": true` in `$profile:SentinelUI/schedule.json` only turns off the quickbar colours and the %.
 - Panel art: `tools/make-skin-art.ps1` generates it; textures live in `gui/textures/skin/`.
 

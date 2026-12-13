@@ -1,4 +1,4 @@
-// Exact health, water and food % for the Sentinel HUD. DayZ only sends the client a warning level,
+// Exact health, blood, water and food % for the Sentinel HUD. DayZ only sends the client a warning level,
 // so the server sends each player their own numbers every few seconds while the skin is on.
 class SentinelUIStatsSync
 {
