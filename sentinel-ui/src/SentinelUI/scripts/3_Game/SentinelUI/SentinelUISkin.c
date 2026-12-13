@@ -6,7 +6,38 @@ class SentinelUISkin
     static const string SKIN_ROOT = "SentinelUI/gui/layouts/inventory/";
 
     // Paths under VANILLA_ROOT that SentinelUI ships a restyled copy of.
-    static ref TStringArray SKINNED = new TStringArray();
+    static ref TStringArray SKINNED = {
+        "attachments_group_container.layout",
+        "closable_container.layout",
+        "closable_header.layout",
+        "collapsible_container.layout",
+        "collapsible_header.layout",
+        "container.layout",
+        "hands_area.layout",
+        "hands_header.layout",
+        "hands_preview.layout",
+        "medium/cargo_container.layout",
+        "medium/cargo_container_row.layout",
+        "medium/day_z_inventory_new.layout",
+        "medium/icon.layout",
+        "medium/inventory_slots_container.layout",
+        "medium/left_area.layout",
+        "medium/right_area.layout",
+        "narrow/cargo_container.layout",
+        "narrow/cargo_container_row.layout",
+        "narrow/day_z_inventory_new.layout",
+        "narrow/icon.layout",
+        "narrow/inventory_slots_container.layout",
+        "narrow/left_area.layout",
+        "narrow/right_area.layout",
+        "wide/cargo_container.layout",
+        "wide/cargo_container_row.layout",
+        "wide/day_z_inventory_new.layout",
+        "wide/icon.layout",
+        "wide/inventory_slots_container.layout",
+        "wide/left_area.layout",
+        "wide/right_area.layout"
+    };
 
     protected static bool s_Enabled = true;
     protected static bool s_Loadable = true;
@@ -40,6 +71,32 @@ class SentinelUISkin
         }
 
         return SKIN_ROOT + rest;
+    }
+
+    // Client, once per mission: try every shipped copy. If any fails to load, the whole skin stays vanilla.
+    static void CheckLoadable()
+    {
+        if (!GetGame() || !GetGame().GetWorkspace())
+        {
+            return;
+        }
+
+        bool ok = true;
+        foreach (string rel : SKINNED)
+        {
+            Widget w = GetGame().GetWorkspace().CreateWidgets(SKIN_ROOT + rel);
+            if (!w)
+            {
+                ok = false;
+                Print("[SentinelUI] skin layout failed to load: " + SKIN_ROOT + rel);
+                continue;
+            }
+
+            w.Unlink();
+        }
+
+        SetLoadable(ok);
+        Print("[SentinelUI] skin layouts loadable=" + ok.ToString() + " count=" + SKINNED.Count().ToString());
     }
 
     static void SelfCheck()
