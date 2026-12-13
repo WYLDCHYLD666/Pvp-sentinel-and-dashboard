@@ -414,7 +414,7 @@ modded class PlayerBase
 
         if (rpc_type == SentinelUIZoneProtocol.RPC_STATS)
         {
-            Param3<int, int, int> statsPayload;
+            Param4<int, int, int, int> statsPayload;
 
             if (!ctx.Read(statsPayload))
             {
@@ -424,6 +424,7 @@ modded class PlayerBase
             SentinelUIStatsSync.s_Health = statsPayload.param1;
             SentinelUIStatsSync.s_Water = statsPayload.param2;
             SentinelUIStatsSync.s_Food = statsPayload.param3;
+            SentinelUIStatsSync.s_Blood = statsPayload.param4;
             return;
         }
 

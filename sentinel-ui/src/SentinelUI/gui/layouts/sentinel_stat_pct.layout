@@ -2,7 +2,7 @@ TextWidgetClass SentinelUIStatPct
 {
     ignorepointer 1
     position 0 -2
-    size 44 14
+    size 35 14
     halign center_ref
     valign bottom_ref
     hexactpos 1
@@ -12,7 +12,7 @@ TextWidgetClass SentinelUIStatPct
     text ""
     font "gui/fonts/sdf_MetronBook24"
     exactfontsize 1
-    fontsize 13
+    fontsize 12
     text_halign center
     text_valign center
     "shadow size" 2
