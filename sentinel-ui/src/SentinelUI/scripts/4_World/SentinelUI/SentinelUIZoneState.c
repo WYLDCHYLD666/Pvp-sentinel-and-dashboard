@@ -9,6 +9,7 @@ class SentinelUIZoneProtocol
     static const int RPC_PUNISHMENT_WARNING = 781949;
     static const int RPC_WELCOME = 781950;
     static const int RPC_SKIN_STATE = 781951;
+    static const int RPC_STATS = 781952;
     static const int MAP_PROTOCOL_VERSION = 1;
     static const int RULE_PROTOCOL_VERSION = 1;
     static const int KIND_ENTER_PVP = 1;
@@ -408,6 +409,21 @@ modded class PlayerBase
 
         if (!GetGame() || !GetGame().IsClient())
         {
+            return;
+        }
+
+        if (rpc_type == SentinelUIZoneProtocol.RPC_STATS)
+        {
+            Param3<int, int, int> statsPayload;
+
+            if (!ctx.Read(statsPayload))
+            {
+                return;
+            }
+
+            SentinelUIStatsSync.s_Health = statsPayload.param1;
+            SentinelUIStatsSync.s_Water = statsPayload.param2;
+            SentinelUIStatsSync.s_Food = statsPayload.param3;
             return;
         }
 

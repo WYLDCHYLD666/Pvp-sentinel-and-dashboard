@@ -97,6 +97,8 @@ class SentinelUIScheduleBridge
 
         SentinelUIRestartWarning.SelfCheck();
         SentinelUISkin.SelfCheck();
+        SentinelUIStatsSync.SelfCheck();
+        SentinelUIStatsSync.Start();
         PollNow();
         GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).CallLater(SentinelUIScheduleBridge.PollTick, POLL_INTERVAL_MS, true);
         GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).CallLater(SentinelUIScheduleBridge.CountdownTick, COUNTDOWN_TICK_MS, true);
@@ -391,6 +393,11 @@ class SentinelUIScheduleBridge
             Broadcast(SentinelUIZoneProtocol.KIND_PURGE_START, 0, m_EventName);
             Print("[SentinelUI] Purge started at scheduled transition event=" + m_EventName);
         }
+    }
+
+    bool IsInventorySkinEnabled()
+    {
+        return !m_InventorySkinDisabled;
     }
 
     void SendSkinToPlayer(PlayerBase player)
