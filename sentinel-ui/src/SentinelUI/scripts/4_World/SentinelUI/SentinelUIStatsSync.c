@@ -63,6 +63,24 @@ class SentinelUIStatsSync
         return Math.Clamp(Math.Round(value / max * 100), 0, 100);
     }
 
+    // Green at 100%, yellow at 50%, red at 0% (the stamina bar's colours).
+    static int PercentColor(int pct)
+    {
+        pct = Math.Clamp(pct, 0, 100);
+        int red = 255;
+        int green = 200;
+        if (pct > 50)
+        {
+            red = 255 * (100 - pct) / 50;
+        }
+        else
+        {
+            green = 200 * pct / 50;
+        }
+
+        return ARGB(255, red, green, 40);
+    }
+
     static void SelfCheck()
     {
         int failures;
@@ -71,6 +89,10 @@ class SentinelUIStatsSync
         if (Percent(6000, 5000) != 100) failures++;
         if (Percent(-5, 100) != 0) failures++;
         if (Percent(99.6, 100) != 100) failures++;
+        if (PercentColor(100) != ARGB(255, 0, 200, 40)) failures++;
+        if (PercentColor(50) != ARGB(255, 255, 200, 40)) failures++;
+        if (PercentColor(0) != ARGB(255, 255, 0, 40)) failures++;
+        if (PercentColor(150) != ARGB(255, 0, 200, 40)) failures++;
         Print("[SentinelUI] stats self-check failures=" + failures.ToString());
     }
 }

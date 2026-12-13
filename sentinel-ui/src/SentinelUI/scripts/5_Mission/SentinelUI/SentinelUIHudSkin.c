@@ -1,7 +1,7 @@
 // Client only: the dedicated server has no inventory/HUD GUI classes (it fails to compile them).
 #ifndef SERVER
 // Health / blood / water / food % under the status icons.
-// The status icons themselves keep DayZ's colours: white, yellow and red show how bad a stat is.
+// Those four icons fade green (100%) through yellow to red (0%), like the stamina bar.
 modded class IngameHud
 {
     protected TextWidget m_SentinelUIHealthPct;
@@ -40,21 +40,29 @@ modded class IngameHud
         super.Update(timeslice);
 
         bool show = SentinelUISkin.IsEnabled();
-        SentinelUISetPct(m_SentinelUIHealthPct, SentinelUIStatsSync.s_Health, show);
-        SentinelUISetPct(m_SentinelUIWaterPct, SentinelUIStatsSync.s_Water, show);
-        SentinelUISetPct(m_SentinelUIFoodPct, SentinelUIStatsSync.s_Food, show);
-        SentinelUISetPct(m_SentinelUIBloodPct, SentinelUIStatsSync.s_Blood, show);
+        SentinelUISetPct(m_SentinelUIHealthPct, "IconHealth", SentinelUIStatsSync.s_Health, show);
+        SentinelUISetPct(m_SentinelUIWaterPct, "IconThirsty", SentinelUIStatsSync.s_Water, show);
+        SentinelUISetPct(m_SentinelUIFoodPct, "IconHungry", SentinelUIStatsSync.s_Food, show);
+        SentinelUISetPct(m_SentinelUIBloodPct, "IconBlood", SentinelUIStatsSync.s_Blood, show);
     }
 
-    protected void SentinelUISetPct(TextWidget w, int value, bool show)
+    protected void SentinelUISetPct(TextWidget w, string iconName, int value, bool show)
     {
         if (!w)
         {
             return;
         }
 
-        w.Show(show && value >= 0);
+        show = show && value >= 0;
+        w.Show(show);
         w.SetText(value.ToString() + "%");
+
+        // Set after super.Update every frame, so it wins over DayZ's own white/yellow/red level colours.
+        Widget icon = w.GetParent().FindAnyWidget(iconName);
+        if (show && icon)
+        {
+            icon.SetColor(SentinelUIStatsSync.PercentColor(value));
+        }
     }
 }
 #endif
