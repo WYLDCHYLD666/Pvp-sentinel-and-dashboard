@@ -38,3 +38,13 @@ The siren is an original generated asset. The supplied YouTube clip was used onl
 - Client: `[SentinelUI] Purge siren playback confirmed`
 
 Rollback baseline: `SentinelUI-v0.2.8-hatched-zones.zip`.
+
+## Sentinel inventory skin (0.6.0)
+
+- The inventory screen uses restyled copies of DayZ's inventory layouts (`gui/layouts/inventory/`), copied from DayZ 1.30. After a DayZ update that changes inventory layouts, recopy them from `dta/gui.pbo` and re-run the colour pass; `tools/check-layout-names.ps1` confirms no widget name was lost.
+- Quickbar tiles get Sentinel colours, and health, water and food show a % under their icons (the server sends the numbers every 2 seconds).
+- On by default. A server turns it off with `"inventory_skin_disabled": true` in `$profile:SentinelUI/schedule.json`.
+- If any restyled layout fails to load, the whole inventory stays vanilla.
+
+Expected client log lines: `[SentinelUI] inventory skin enabled=true`, `[SentinelUI] skin layouts loadable=true count=30`.
+Expected server log lines: `[SentinelUI] skin self-check failures=0`, `[SentinelUI] stats self-check failures=0`.
