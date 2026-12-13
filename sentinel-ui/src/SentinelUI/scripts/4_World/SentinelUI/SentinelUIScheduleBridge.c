@@ -93,6 +93,7 @@ class SentinelUIScheduleBridge
         m_Initialized = true;
 
         SentinelUIRestartWarning.SelfCheck();
+        SentinelUISkin.SelfCheck();
         PollNow();
         GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).CallLater(SentinelUIScheduleBridge.PollTick, POLL_INTERVAL_MS, true);
         GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).CallLater(SentinelUIScheduleBridge.CountdownTick, COUNTDOWN_TICK_MS, true);
