@@ -3,7 +3,7 @@
 
     powershell -ExecutionPolicy Bypass -File tools\make-skin-art.ps1 [-OutDir sentinel-ui\art\skin] [-Seed 7]
 
-  Outputs: panel_side.png (512x1024), panel_hands.png (1024x512), header.png (512x64),
+  Outputs: panel_side.png (512x1024), panel_frame.png (512x1024, transparent middle), panel_hands.png (1024x512), header.png (512x64),
   logo.png (512x128), preview.png (1600x900 mock of the inventory).
   Same seed, same images. Convert to .paa with DayZ Tools' ImageToPAA before packing.
 #>
@@ -123,6 +123,14 @@ public static class SkinArt
         return bmp;
     }
 
+    // Frame only, see-through middle: drawn over the inventory columns so scrolled items slide under the border.
+    public static Bitmap PanelFrame()
+    {
+        var bmp = new Bitmap(512, 1024);
+        using (var g = Graphics.FromImage(bmp)) Frame(g, 512, 1024);
+        return bmp;
+    }
+
     public static Bitmap PanelHands(int seed)
     {
         var bmp = Metal(1024, 512, seed + 10);
@@ -218,7 +226,7 @@ public static class SkinArt
 '@
 
 $side = [SkinArt]::PanelSide($Seed); $hands = [SkinArt]::PanelHands($Seed); $header = [SkinArt]::Header($Seed); $logo = [SkinArt]::Logo()
-$side.Save((Join-Path $OutDir 'panel_side.png')); $hands.Save((Join-Path $OutDir 'panel_hands.png'))
+$side.Save((Join-Path $OutDir 'panel_side.png')); [SkinArt]::PanelFrame().Save((Join-Path $OutDir 'panel_frame.png')); $hands.Save((Join-Path $OutDir 'panel_hands.png'))
 $header.Save((Join-Path $OutDir 'header.png')); $logo.Save((Join-Path $OutDir 'logo.png'))
 $preview = [SkinArt]::Preview($side, $hands, $header, $logo); $preview.Save((Join-Path $OutDir 'preview.png'))
 Get-ChildItem $OutDir -Filter *.png | ForEach-Object { "{0} {1}" -f $_.Name, $_.Length }

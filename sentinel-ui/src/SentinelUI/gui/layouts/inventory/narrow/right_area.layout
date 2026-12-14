@@ -4,7 +4,7 @@ PanelWidgetClass DropzoneX {
  ignorepointer 0
  color 1 1 1 0
  size 380 1
- halign right_ref
+ halign center_ref
  valign center_ref
  hexactpos 1
  vexactpos 1

@@ -91,11 +91,40 @@ ImageWidgetClass SentinelUILeftArt {
          "src alpha" 1
          stretch 1
         }
-        PanelWidgetClass LeftPanel {
-         clipchildren 1
+        ImageWidgetClass SentinelUILeftFrame {
          ignorepointer 1
          position 0 20
          size 576 0.9
+         hexactpos 0
+         vexactpos 1
+         hexactsize 1
+         vexactsize 0
+         priority 103
+         image0 "SentinelUI/gui/textures/skin/panel_frame.paa"
+         mode blend
+         "src alpha" 1
+         stretch 1
+        }
+        ImageWidgetClass SentinelUIRightFrame {
+         ignorepointer 1
+         position 0 20
+         size 576 0.9
+         halign right_ref
+         hexactpos 0
+         vexactpos 1
+         hexactsize 1
+         vexactsize 0
+         priority 103
+         image0 "SentinelUI/gui/textures/skin/panel_frame.paa"
+         mode blend
+         "src alpha" 1
+         stretch 1
+        }
+        PanelWidgetClass LeftPanel {
+         clipchildren 1
+         ignorepointer 1
+         position 0 32
+         size 576 0.875
          hexactpos 0
          vexactpos 1
          hexactsize 1
@@ -108,8 +137,8 @@ ImageWidgetClass SentinelUILeftArt {
         PanelWidgetClass RightPanel {
          clipchildren 1
          ignorepointer 1
-         position 0 20
-         size 576 0.9
+         position 0 32
+         size 576 0.875
          halign right_ref
          hexactpos 0
          vexactpos 1
