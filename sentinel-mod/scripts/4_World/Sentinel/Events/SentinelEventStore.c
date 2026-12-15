@@ -714,8 +714,15 @@ class SentinelEventStore
         return EscapeJson(value);
     }
 
+    // Names and reasons are free text; one raw quote, backslash or line break makes the whole file
+    // unreadable. Swapped for lookalikes, so nothing needs escaping twice.
     private static string EscapeJson(string value)
     {
+        value.Replace("\\", "/");
+        value.Replace("\"", "'");
+        value.Replace("\n", " ");
+        value.Replace("\r", " ");
+        value.Replace("\t", " ");
         return value;
     }
 

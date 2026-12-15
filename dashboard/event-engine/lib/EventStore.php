@@ -132,6 +132,8 @@ final class SentinelEventStoreDb
         // Attackers are not ownership evidence for what they damaged.
         $damageTypes = ['base_damage', 'vehicle_damaged', 'vehicle_destroyed', 'base_object_destroyed'];
         if ($evidence !== null && !in_array((string)$event['event_type'], $damageTypes, true)) {
+            // Carrying a paired key links a player to the vehicle; keys get lent, so it never proves ownership.
+            $isKeyHolder = ($evidence['source'] ?? '') === 'expansion_paired_key' && $ownerStatus !== 'VERIFIED';
             $this->pdo->prepare('INSERT OR IGNORE INTO intelligence_asset_evidence (
                 server_id, asset_id, source_event_id, player_id, player_name,
                 evidence_type, ownership_state, source, observed_at, details_json
@@ -144,7 +146,7 @@ final class SentinelEventStoreDb
                 'player_id'=>$this->nullable($evidence['player_id'] ?? $event['player_id'] ?? null),
                 'player_name'=>$this->nullable($evidence['player_name'] ?? $event['player_name'] ?? null),
                 'evidence_type'=>$this->nullable($evidence['type'] ?? null) ?? 'observed',
-                'ownership_state'=>$ownerStatus,
+                'ownership_state'=>$isKeyHolder ? 'ASSOCIATED' : $ownerStatus,
                 'source'=>$this->nullable($evidence['source'] ?? $asset['owner_source'] ?? null),
                 'observed_at'=>$now,
                 'details_json'=>json_encode($evidence, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}',
@@ -509,7 +511,7 @@ SQL;
         $limit = max(1, min(200, (int)($filters['limit'] ?? 50)));
         $stmt = $this->pdo->prepare('SELECT * FROM intelligence_assets WHERE '.implode(' AND ', $where).' ORDER BY last_seen_at DESC, id DESC LIMIT '.$limit);
         $stmt->execute($params);
-        return array_map(fn(array $row) => $this->withOwnerName($row), $stmt->fetchAll());
+        return array_map(fn(array $row) => $this->withKeyHolder($this->withOwnerName($row)), $stmt->fetchAll());
     }
 
     // Territory ownership carries only the owner's id; show the name that id last used on this server.
@@ -528,12 +530,30 @@ SQL;
         return $asset;
     }
 
+    // Latest player seen carrying the vehicle's key, only while nobody is the verified owner.
+    // One indexed query per row; lists are capped at 200 rows.
+    private function withKeyHolder(array $asset): array
+    {
+        $holder = false;
+        if ($asset['asset_kind'] === 'vehicle' && $asset['owner_status'] !== 'VERIFIED') {
+            $stmt = $this->pdo->prepare("SELECT player_id, player_name, observed_at FROM intelligence_asset_evidence
+                WHERE server_id=:server_id AND asset_id=:asset_id AND source='expansion_paired_key' AND ownership_state='ASSOCIATED'
+                ORDER BY observed_at DESC, id DESC LIMIT 1");
+            $stmt->execute(['server_id'=>$asset['server_id'], 'asset_id'=>$asset['asset_id']]);
+            $holder = $stmt->fetch();
+        }
+        $asset['associated_player_id'] = $holder['player_id'] ?? null;
+        $asset['associated_player_name'] = $holder['player_name'] ?? null;
+        $asset['associated_at'] = $holder['observed_at'] ?? null;
+        return $asset;
+    }
+
     public function asset(string $serverId, string $assetId): ?array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM intelligence_assets WHERE server_id=:server_id AND asset_id=:asset_id LIMIT 1');
         $stmt->execute(['server_id'=>$serverId, 'asset_id'=>$assetId]);
         $row = $stmt->fetch();
-        return $row === false ? null : $this->withOwnerName($row);
+        return $row === false ? null : $this->withKeyHolder($this->withOwnerName($row));
     }
 
     public function assetActivity(string $serverId, string $assetId, int $limit = 50): array

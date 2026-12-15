@@ -56,6 +56,22 @@ class SentinelAssetSelfTest
         Check("store_beats_remove", SentinelAssetIndex.NextStateOnDelete(false, true, false) == "stored");
         Check("plain_delete_removed", SentinelAssetIndex.NextStateOnDelete(false, false, false) == "removed");
         Check("killed_then_delete_no_change", SentinelAssetIndex.NextStateOnDelete(false, false, true) == "");
+
+        // Covered Expansion vehicles keep their Sentinel ID (2026-12-13).
+        Check("alias_wins", SentinelVehicleAliases.Pick("vehicle:p:1-2-3-4", "vehicle:p:9-9-9-9") == "vehicle:p:1-2-3-4");
+        Check("no_alias_uses_engine", SentinelVehicleAliases.Pick("", "vehicle:p:9-9-9-9") == "vehicle:p:9-9-9-9");
+        Check("empty_gid_never_stored", !SentinelVehicleAliases.IsBeingStored(""));
+        SentinelVehicleAliases.Remember("", "vehicle:p:1-2-3-4");
+        Check("empty_gid_not_remembered", SentinelVehicleAliases.Lookup("") == "");
+
+        // Key holders and unsafe names (2026-12-15).
+        array<string> nobody = {};
+        array<string> bothKeys = {"p1", "p2"};
+        Check("no_key_keeps_holder", !SentinelAssetOwnership.HolderChanged("p1", nobody));
+        Check("second_key_no_flip", !SentinelAssetOwnership.HolderChanged("p2", bothKeys));
+        Check("new_holder_detected", SentinelAssetOwnership.HolderChanged("p3", bothKeys) && SentinelAssetOwnership.HolderChanged("", bothKeys));
+        Check("json_unsafe_name", SentinelEventStore.EscapeJsonPublic("a\"b\\c\nd") == "a'b/c d");
+        Check("json_plain_name_unchanged", SentinelEventStore.EscapeJsonPublic("O'Neil [TAG]") == "O'Neil [TAG]");
         return s_Failures;
     }
 

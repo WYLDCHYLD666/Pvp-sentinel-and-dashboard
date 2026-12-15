@@ -12,6 +12,8 @@ class SentinelAssetRecord
     string owner_id;
     string owner_name;
     string owner_source;
+    // Last player seen carrying this vehicle's key (associated, never the owner).
+    string key_holder_id;
     ref array<string> territory_member_ids = new array<string>();
     // Departed bases only: the base ID its surviving members now belong to.
     string superseded_by;
@@ -180,6 +182,7 @@ class SentinelAssetIndex
                 rec.id = SentinelAssetIdentity.VehicleId(car, scope);
                 rec.scope = scope;
             }
+            SentinelVehicleAliases.Forget(SentinelVehicleAliases.GlobalIdHex(car));
             if (rec)
             {
                 rec.state = "destroyed";
@@ -225,7 +228,17 @@ class SentinelAssetIndex
             {
                 return;
             }
-            string next = NextStateOnDelete(false, pendingStore, killed);
+            string gid = SentinelVehicleAliases.GlobalIdHex(CarScript.Cast(entity));
+            bool covering = SentinelVehicleAliases.IsBeingStored(gid);
+            string next = NextStateOnDelete(false, pendingStore || covering, killed);
+            if (next == "stored")
+            {
+                SentinelVehicleAliases.Remember(gid, rec.id);
+            }
+            else if (next == "removed")
+            {
+                SentinelVehicleAliases.Forget(gid);
+            }
             if (next != "")
             {
                 rec.state = next;
