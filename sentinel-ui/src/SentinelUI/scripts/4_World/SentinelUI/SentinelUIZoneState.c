@@ -8,6 +8,8 @@ class SentinelUIZoneProtocol
     static const int RPC_PURGE_STATE = 781948;
     static const int RPC_PUNISHMENT_WARNING = 781949;
     static const int RPC_WELCOME = 781950;
+    static const int RPC_SKIN_STATE = 781951;
+    static const int RPC_STATS = 781952;
     static const int MAP_PROTOCOL_VERSION = 1;
     static const int RULE_PROTOCOL_VERSION = 1;
     static const int KIND_ENTER_PVP = 1;
@@ -305,6 +307,7 @@ modded class PlayerBase
             }
 
             SentinelUIScheduleBridge.GetInstance().SendStateToPlayer(this);
+            SentinelUIScheduleBridge.GetInstance().SendSkinToPlayer(this);
             SentinelUIWelcome.SendIfFirstTime(this);
             return;
         }
@@ -406,6 +409,37 @@ modded class PlayerBase
 
         if (!GetGame() || !GetGame().IsClient())
         {
+            return;
+        }
+
+        if (rpc_type == SentinelUIZoneProtocol.RPC_STATS)
+        {
+            Param4<int, int, int, int> statsPayload;
+
+            if (!ctx.Read(statsPayload))
+            {
+                return;
+            }
+
+            SentinelUIStatsSync.s_Health = statsPayload.param1;
+            SentinelUIStatsSync.s_Water = statsPayload.param2;
+            SentinelUIStatsSync.s_Food = statsPayload.param3;
+            SentinelUIStatsSync.s_Blood = statsPayload.param4;
+            return;
+        }
+
+        if (rpc_type == SentinelUIZoneProtocol.RPC_SKIN_STATE)
+        {
+            Param1<bool> skinPayload;
+
+            if (!ctx.Read(skinPayload))
+            {
+                Print("[SentinelUI] unable to read skin RPC");
+                return;
+            }
+
+            SentinelUISkin.SetEnabled(skinPayload.param1);
+            Print("[SentinelUI] inventory skin enabled=" + skinPayload.param1.ToString());
             return;
         }
 

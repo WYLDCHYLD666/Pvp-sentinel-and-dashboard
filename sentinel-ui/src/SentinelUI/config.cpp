@@ -18,7 +18,7 @@ class CfgMods
         dir = "SentinelUI";
         name = "Sentinel UI";
         author = "Sentinel Project";
-        version = "0.5.4-sentinel-ui";
+        version = "0.6.1-sentinel-ui";
         type = "mod";
         dependencies[] = {"Game", "World", "Mission"};
 
