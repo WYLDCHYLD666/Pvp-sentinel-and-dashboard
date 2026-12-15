@@ -282,6 +282,22 @@ class SentinelPvPZoneManager
         SentinelZoneStatusExporter.Write(0, "legacy", converted.Count(), GetEnabledZoneCount(), "legacy");
     }
 
+    // Start-up self-test only: reads zones the way the real file is read, without touching the live ones.
+    bool LoadForSelfTest(string json)
+    {
+        SentinelZoneContract data = new SentinelZoneContract();
+        string error;
+        JsonSerializer reader = new JsonSerializer();
+
+        if (!reader.ReadFromString(data, json, error))
+        {
+            return false;
+        }
+
+        m_Zones = data.zones;
+        return m_Zones.Count() == 3;
+    }
+
     bool IsPositionInPvPZone(vector position)
     {
         SentinelZoneDefinition zone = GetWinningZone(position);
@@ -291,7 +307,7 @@ class SentinelPvPZoneManager
             return false;
         }
 
-        return zone.type == "pvp";
+        return zone.AllowsPvP();
     }
 
     SentinelZoneDefinition GetWinningZone(vector position)
@@ -435,12 +451,12 @@ class SentinelPvPZoneManager
             return false;
         }
 
-        if (firstZone.type != "pvp")
+        if (!firstZone.AllowsPvP())
         {
             return false;
         }
 
-        if (secondZone.type != "pvp")
+        if (!secondZone.AllowsPvP())
         {
             return false;
         }
@@ -596,9 +612,15 @@ class SentinelPvPZoneManager
             zoneName = currentZone.name;
             zoneType = currentZone.type;
 
-            if (currentZone.type == "pvp")
+            if (currentZone.AllowsPvP())
             {
                 kind = SentinelUIZoneProtocol.KIND_ENTER_PVP;
+
+                // The card shows the zone type, so say it in the name: players must know they can be attacked.
+                if (currentZone.type != "pvp")
+                {
+                    zoneName = zoneName + " - PVP ON";
+                }
             }
         }
 

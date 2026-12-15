@@ -33,12 +33,12 @@ class PvPManager
             return false;
         }
 
-        if (firstZone.type != "pvp")
+        if (!firstZone.AllowsPvP())
         {
             return false;
         }
 
-        if (secondZone.type != "pvp")
+        if (!secondZone.AllowsPvP())
         {
             return false;
         }
