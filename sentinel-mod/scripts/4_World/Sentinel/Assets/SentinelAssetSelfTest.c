@@ -63,6 +63,15 @@ class SentinelAssetSelfTest
         Check("empty_gid_never_stored", !SentinelVehicleAliases.IsBeingStored(""));
         SentinelVehicleAliases.Remember("", "vehicle:p:1-2-3-4");
         Check("empty_gid_not_remembered", SentinelVehicleAliases.Lookup("") == "");
+
+        // Key holders and unsafe names (2026-12-15).
+        array<string> nobody = {};
+        array<string> bothKeys = {"p1", "p2"};
+        Check("no_key_keeps_holder", !SentinelAssetOwnership.HolderChanged("p1", nobody));
+        Check("second_key_no_flip", !SentinelAssetOwnership.HolderChanged("p2", bothKeys));
+        Check("new_holder_detected", SentinelAssetOwnership.HolderChanged("p3", bothKeys) && SentinelAssetOwnership.HolderChanged("", bothKeys));
+        Check("json_unsafe_name", SentinelEventStore.EscapeJsonPublic("a\"b\\c\nd") == "a'b/c d");
+        Check("json_plain_name_unchanged", SentinelEventStore.EscapeJsonPublic("O'Neil [TAG]") == "O'Neil [TAG]");
         return s_Failures;
     }
 

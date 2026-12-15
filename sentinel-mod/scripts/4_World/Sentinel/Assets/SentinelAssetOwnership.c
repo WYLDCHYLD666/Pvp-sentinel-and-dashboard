@@ -30,6 +30,45 @@ class SentinelAssetOwnership
         }
 #endif
         Apply(rec, status, ownerId, ownerName, source);
+        ApplyKeyHolder(car, rec);
+    }
+
+    // True when the known holder no longer carries a key but someone else does.
+    static bool HolderChanged(string currentId, array<string> holderIds)
+    {
+        return holderIds.Count() > 0 && holderIds.Find(currentId) == -1;
+    }
+
+    // A player carrying the vehicle's paired key is associated with it. Keys get
+    // lent, so this never touches the owner fields.
+    private static void ApplyKeyHolder(CarScript car, SentinelAssetRecord rec)
+    {
+#ifdef EXPANSIONMODVEHICLE
+        if (!rec || rec.id == "" || !car || !car.GetExpansionVehicle())
+        {
+            return;
+        }
+
+        array<ExpansionCarKey> keys = new array<ExpansionCarKey>();
+        ExpansionCarKey.GetKeysForVehicle(car.GetExpansionVehicle(), keys);
+        array<PlayerBase> holders = new array<PlayerBase>();
+        array<string> holderIds = new array<string>();
+        foreach (ExpansionCarKey key : keys)
+        {
+            PlayerBase holder = PlayerBase.Cast(key.GetHierarchyRootPlayer());
+            if (holder && holder.IsAlive() && holder.GetIdentity())
+            {
+                holders.Insert(holder);
+                holderIds.Insert(holder.GetIdentity().GetId());
+            }
+        }
+
+        if (HolderChanged(rec.key_holder_id, holderIds))
+        {
+            rec.key_holder_id = holderIds.Get(0);
+            SentinelEventStore.RecordIndexedAssetEvent("vehicle_key_holder_seen", holders.Get(0), rec, rec.pos, "expansion_paired_key", "key_holder");
+        }
+#endif
     }
 
     static void ApplyTerritoryOwner(TerritoryFlag flag, SentinelAssetRecord rec, out array<string> memberIds)

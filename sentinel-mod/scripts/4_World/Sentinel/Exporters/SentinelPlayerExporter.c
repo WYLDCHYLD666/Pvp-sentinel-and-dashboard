@@ -66,7 +66,7 @@ class SentinelPlayerExporter
             float shock = player.GetHealth("", "Shock");
 
             FPrintln(file, "    {");
-            FPrintln(file, "      \"name\": \"" + identity.GetName() + "\",");
+            FPrintln(file, "      \"name\": \"" + SentinelEventStore.EscapeJsonPublic(identity.GetName()) + "\",");
             FPrintln(file, "      \"id\": \"" + playerId + "\",");
             FPrintln(file, "      \"position\": {");
             FPrintln(file, "        \"x\": " + position[0].ToString() + ",");
