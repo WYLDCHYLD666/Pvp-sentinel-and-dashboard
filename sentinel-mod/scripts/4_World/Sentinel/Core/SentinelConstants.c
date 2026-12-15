@@ -12,6 +12,7 @@ class SentinelConstants
     static const string ASSET_INTELLIGENCE_CONFIG_FILE = "$profile:Sentinel/asset_intelligence.json";
     static const string ZONE_STATUS_FILE = "$profile:Sentinel/zone_status.json";
     static const string ASSETS_FILE = "$profile:Sentinel/assets.json";
+    static const string VEHICLE_ALIASES_FILE = "$profile:Sentinel/vehicle_aliases.json";
     static const string ASSETS_TMP_FILE = "$profile:Sentinel/assets.json.tmp";
 
     static const string ZONE_CONTRACT_NAME = "sentinel.zone-config";
