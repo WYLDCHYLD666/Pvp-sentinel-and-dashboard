@@ -575,6 +575,15 @@ SQL;
         $asset['associated_player_id'] = $holder['player_id'] ?? null;
         $asset['associated_player_name'] = $holder['player_name'] ?? null;
         $asset['associated_at'] = $holder['observed_at'] ?? null;
+        // Who last started or stopped the engine. Driving is not ownership, so this stays a separate field.
+        $driver = false;
+        if ($asset['asset_kind'] === 'vehicle') {
+            $stmt = $this->pdo->prepare("SELECT player_name FROM intelligence_asset_activity WHERE server_id=:server_id AND asset_id=:asset_id
+                AND activity_type IN ('vehicle_engine_started','vehicle_engine_stopped') AND TRIM(COALESCE(player_name,''))<>'' ORDER BY occurred_at DESC, id DESC LIMIT 1");
+            $stmt->execute(['server_id'=>$asset['server_id'], 'asset_id'=>$asset['asset_id']]);
+            $driver = $stmt->fetchColumn();
+        }
+        $asset['last_driver_name'] = $driver === false ? null : $driver;
         return $asset;
     }
 

@@ -106,6 +106,11 @@ $trip('push', [['12:00:00', 'see', 0.0], ['12:30:00', 'see', 60.0], ['12:30:10',
 check_history($xs($path('push')) === [0.0, 60.0, 120.0] && $path('push')['driver'] === null, 'moved without an engine start: path from where it stood, no driver');
 $trip('idle', [['12:00:00', 'see', 0.0], ['12:10:00', 'started', 0.0], ['12:15:00', 'stopped', 0.0]]);
 check_history($path('idle') === null, 'engine run on the spot is not a path');
+// The last driver is shown beside the owner, and never makes them the owner.
+$car = $store->asset('server-p', 'drive');
+check_history($car['last_driver_name'] === 'Bob' && $car['owner_status'] === 'UNKNOWN' && $car['owner_player_name'] === null, 'last driver known, owner still unknown');
+check_history($store->asset('server-p', 'push')['last_driver_name'] === null, 'no driver recorded, none shown');
+check_history(array_column($store->listAssets('server-p', 'vehicle'), 'last_driver_name', 'asset_id')['drive'] === 'Bob', 'the list has the last driver too');
 $trip('crash', [['12:00:00', 'see', 0.0], ['12:10:00', 'started', 0.0], ['12:10:10', 'see', 300.0], ['12:40:00', 'started', 300.0], ['12:40:10', 'see', 900.0]]);
 check_history($xs($path('crash')) === [300.0, 900.0], 'a stop missed in a server restart does not join two trips');
 $trip('gone', [['12:00:00', 'see', 0.0], ['12:10:00', 'see', 500.0]]);
