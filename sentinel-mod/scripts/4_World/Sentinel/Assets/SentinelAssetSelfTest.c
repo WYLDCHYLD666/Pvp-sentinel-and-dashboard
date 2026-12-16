@@ -80,6 +80,9 @@ class SentinelAssetSelfTest
         Check("pvp_zone_still_on", zones.ArePositionsInSamePvPZone("490 0 100", "510 0 100"));
         Check("pvp_needs_same_zone", !zones.ArePositionsInSamePvPZone("100 0 100", "500 0 100") && !zones.ArePositionsInSamePvPZone("100 0 100", "200 0 100"));
         Check("json_plain_name_unchanged", SentinelEventStore.EscapeJsonPublic("O'Neil [TAG]") == "O'Neil [TAG]");
+        // Kill feed names (2026-12-16).
+        Check("ai_prefix_dropped", SentinelKillFeedNames.WithoutAiPrefix("AI Cyril (Svetloyarsk)") == "Cyril (Svetloyarsk)");
+        Check("other_names_kept", SentinelKillFeedNames.WithoutAiPrefix("Aidan") == "Aidan" && SentinelKillFeedNames.WithoutAiPrefix("AI ") == "AI " && SentinelKillFeedNames.WithoutAiPrefix("") == "");
         return s_Failures;
     }
 
