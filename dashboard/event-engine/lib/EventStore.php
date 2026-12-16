@@ -282,6 +282,36 @@ SQL;
             // a VERIFIED owner (key reset, territory deleted); events never can.
             'sticky_owner'=>0,
         ]);
+        if ($kind === 'vehicle' && isset($position['x'], $position['z'])) {
+            $this->recordVehiclePosition($serverId, $assetId, $observedAtUtc, (float)$position['x'], (float)($position['y'] ?? 0), (float)$position['z']);
+        }
+    }
+
+    // Vehicle movement history (2026-12-16). A place is saved only once the vehicle is this far
+    // from the last saved one, so parked vehicles add nothing.
+    private const VEHICLE_MOVE_METRES = 25;
+    private const VEHICLE_HISTORY_DAYS = 30;
+
+    private function recordVehiclePosition(string $serverId, string $assetId, string $atUtc, float $x, float $y, float $z): void
+    {
+        $stmt = $this->pdo->prepare('SELECT x, z, sampled_at FROM intelligence_vehicle_positions
+            WHERE server_id=:server_id AND asset_id=:asset_id ORDER BY sampled_at DESC, id DESC LIMIT 1');
+        $stmt->execute(['server_id'=>$serverId, 'asset_id'=>$assetId]);
+        $last = $stmt->fetch();
+        if ($last !== false && ($atUtc <= $last['sampled_at'] || hypot($x - $last['x'], $z - $last['z']) <= self::VEHICLE_MOVE_METRES)) return;
+        $this->pdo->prepare('INSERT INTO intelligence_vehicle_positions (server_id, asset_id, sampled_at, x, y, z, reason)
+            VALUES (:server_id, :asset_id, :sampled_at, :x, :y, :z, :reason)')
+            ->execute(['server_id'=>$serverId, 'asset_id'=>$assetId, 'sampled_at'=>$atUtc, 'x'=>$x, 'y'=>$y, 'z'=>$z,
+                'reason'=>$last === false ? 'first_seen' : 'moved']);
+    }
+
+    /** Deletes places older than the history window, but never a vehicle's newest one: the next move is measured from it. */
+    public function pruneVehiclePositions(string $serverId, string $nowUtc): void
+    {
+        $this->pdo->prepare('DELETE FROM intelligence_vehicle_positions WHERE server_id=:server_id AND sampled_at < :cutoff
+            AND EXISTS (SELECT 1 FROM intelligence_vehicle_positions newer WHERE newer.server_id=intelligence_vehicle_positions.server_id
+                AND newer.asset_id=intelligence_vehicle_positions.asset_id AND newer.sampled_at > intelligence_vehicle_positions.sampled_at)')
+            ->execute(['server_id'=>$serverId, 'cutoff'=>gmdate('c', (int)strtotime($nowUtc) - self::VEHICLE_HISTORY_DAYS * 86400)]);
     }
 
     /**
@@ -560,6 +590,21 @@ SQL;
     {
         $limit = max(1, min(200, $limit));
         $stmt = $this->pdo->prepare('SELECT * FROM intelligence_asset_activity WHERE server_id=:server_id AND asset_id=:asset_id ORDER BY occurred_at DESC, id DESC LIMIT '.$limit);
+        $stmt->execute(['server_id'=>$serverId, 'asset_id'=>$assetId]);
+        return $stmt->fetchAll();
+    }
+
+    /** Saved places plus recorded use and damage of one vehicle, newest first. Engine events keep the place from the original event. */
+    public function vehicleHistory(string $serverId, string $assetId, int $limit = 100): array
+    {
+        $limit = max(1, min(200, $limit));
+        $stmt = $this->pdo->prepare('SELECT sampled_at AS at, reason AS type, NULL AS player_name, x, z FROM intelligence_vehicle_positions
+                WHERE server_id=:server_id AND asset_id=:asset_id
+            UNION ALL
+            SELECT a.occurred_at, a.activity_type, a.player_name, e.x, e.z FROM intelligence_asset_activity a
+                LEFT JOIN events e ON e.server_id=a.server_id AND e.source_event_id=a.source_event_id
+                WHERE a.server_id=:server_id AND a.asset_id=:asset_id
+            ORDER BY 1 DESC LIMIT '.$limit);
         $stmt->execute(['server_id'=>$serverId, 'asset_id'=>$assetId]);
         return $stmt->fetchAll();
     }

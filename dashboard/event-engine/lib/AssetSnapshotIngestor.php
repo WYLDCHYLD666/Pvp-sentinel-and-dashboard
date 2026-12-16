@@ -59,6 +59,7 @@ final class SentinelAssetSnapshotIngestor
                 $this->store->markAssetDeparted($serverId, (string)($gone['id'] ?? ''), (string)$gone['state'], $at);
                 $result['departed']++;
             }
+            $this->store->pruneVehiclePositions($serverId, $at);
         });
         return $result;
     }
