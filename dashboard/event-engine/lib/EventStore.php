@@ -609,6 +609,64 @@ SQL;
         return $stmt->fetchAll();
     }
 
+    // Trips closer together than this are one path (a stall, or the last place saved just after the engine stops).
+    private const TRIP_GAP_SECONDS = 120;
+
+    /**
+     * Latest trip of every vehicle still in the world that moved in the last 24 hours: from engine start (or the
+     * place it stood, when no start was recorded) through the saved places to where it is now. Built on read.
+     */
+    public function vehiclePaths(string $serverId, string $nowUtc): array
+    {
+        $now = (int)strtotime($nowUtc);
+        $since = gmdate('c', $now - 86400);
+        $assets = $this->pdo->prepare("SELECT asset_id, class_name, x, z, last_seen_at FROM intelligence_assets a
+            WHERE server_id=:server_id AND asset_kind='vehicle' AND COALESCE(state,'active')='active' AND EXISTS (
+                SELECT 1 FROM intelligence_vehicle_positions p WHERE p.server_id=a.server_id AND p.asset_id=a.asset_id AND p.reason='moved' AND p.sampled_at >= :since)");
+        $assets->execute(['server_id'=>$serverId, 'since'=>$since]);
+        $rows = $this->pdo->prepare("SELECT sampled_at AS at, reason AS type, NULL AS player_name, x, z FROM intelligence_vehicle_positions
+                WHERE server_id=:server_id AND asset_id=:asset_id
+            UNION ALL
+            SELECT a.occurred_at, a.activity_type, a.player_name, e.x, e.z FROM intelligence_asset_activity a
+                JOIN events e ON e.server_id=a.server_id AND e.source_event_id=a.source_event_id
+                WHERE a.server_id=:server_id AND a.asset_id=:asset_id AND a.activity_type IN ('vehicle_engine_started','vehicle_engine_stopped') AND e.x IS NOT NULL
+            ORDER BY 1");
+        $paths = [];
+        foreach ($assets->fetchAll() as $asset) {
+            $rows->execute(['server_id'=>$serverId, 'asset_id'=>$asset['asset_id']]);
+            $points = [];
+            $driver = null;
+            $running = false;
+            foreach ($rows->fetchAll() as $row) {
+                $point = ['at'=>$row['at'], 'x'=>(float)$row['x'], 'z'=>(float)$row['z']];
+                $last = $points === [] ? null : $points[count($points) - 1];
+                $gap = $last === null ? PHP_INT_MAX : (int)strtotime($row['at']) - (int)strtotime($last['at']);
+                $start = $row['type'] === 'vehicle_engine_started';
+                if ((!$running || $start) && $gap > self::TRIP_GAP_SECONDS) {
+                    // A new trip. Moved without a recorded start: it began at the last known place.
+                    $points = $start || $last === null ? [] : [$last];
+                    $driver = null;
+                }
+                $points[] = $point;
+                if ($start) { $running = true; $driver = $this->nullable($row['player_name']) ?? $driver; }
+                if ($row['type'] === 'vehicle_engine_stopped') $running = false;
+            }
+            if ($asset['x'] !== null && $asset['z'] !== null) $points[] = ['at'=>$asset['last_seen_at'], 'x'=>(float)$asset['x'], 'z'=>(float)$asset['z']];
+            $line = [];
+            foreach ($points as $point) {
+                $last = $line === [] ? null : $line[count($line) - 1];
+                if ($last === null || hypot($point['x'] - $last['x'], $point['z'] - $last['z']) >= 1) $line[] = $point;
+            }
+            $reach = 0;
+            foreach ($line as $point) $reach = max($reach, hypot($point['x'] - $line[0]['x'], $point['z'] - $line[0]['z']));
+            $end = $line[count($line) - 1];
+            if ($reach <= self::VEHICLE_MOVE_METRES || $end['at'] < $since) continue;
+            $paths[] = ['asset_id'=>$asset['asset_id'], 'class_name'=>$asset['class_name'], 'driver'=>$driver,
+                'moving'=>$running && $now - (int)strtotime($end['at']) <= self::TRIP_GAP_SECONDS, 'points'=>$line];
+        }
+        return $paths;
+    }
+
     // A raid session ends after this long without damage (matches the mod's raid_inactivity_seconds).
     private const RAID_GAP_SECONDS = 900;
 

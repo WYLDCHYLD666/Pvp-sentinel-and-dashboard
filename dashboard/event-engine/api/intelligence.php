@@ -24,6 +24,7 @@ try {
     if ($action === 'list') {
         intelligence_reply(200, ['ok'=>true, 'data'=>['assets'=>$store->listAssets($serverId, $kind, ['status'=>$_GET['owner_status'] ?? '', 'state'=>$_GET['state'] ?? '', 'owner'=>$_GET['owner'] ?? '', 'limit'=>(int)($_GET['limit'] ?? 50)])]]);
     }
+    if ($action === 'paths' && $kind === 'vehicle') intelligence_reply(200, ['ok'=>true, 'data'=>['paths'=>$store->vehiclePaths($serverId, gmdate('c'))]]);
     $assetId = trim((string)($_GET['asset'] ?? ''));
     $asset = $store->asset($serverId, $assetId);
     if ($asset === null || $asset['asset_kind'] !== $kind) intelligence_reply(404, ['ok'=>false, 'error'=>'Intelligence asset not found.']);

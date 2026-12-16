@@ -71,4 +71,46 @@ $see('2026-12-16T13:10:00+00:00', 7000);
 check_history($places() === [7000.0], 'a new car after a wipe starts a clean history');
 check_history($places('vehicle:p:1@wipe-20261216-1300') === [130.0, 100.0], 'the old car keeps its history');
 
+// Paths: the latest trip of each vehicle, from where it started to where it stopped.
+$trip = function (string $id, array $steps) use ($store): void {
+    foreach ($steps as [$at, $type, $x]) {
+        $asset = ['id'=>$id, 'kind'=>'vehicle', 'class_name'=>'Sedan_02', 'identity_scope'=>'ENGINE_PERSISTENT', 'state'=>'active', 'owner_status'=>'UNKNOWN'];
+        $at = "2026-12-17T$at+00:00";
+        if ($type === 'see') { $store->projectAssetSnapshotRow('server-p', $asset + ['position'=>['x'=>$x, 'y'=>0, 'z'=>0]], $at); continue; }
+        $event = ['server_id'=>'server-p', 'source_event_id'=>$id . $type . $at, 'session_id'=>'s', 'sequence'=>null, 'event_type'=>"vehicle_engine_$type", 'timestamp_utc'=>$at,
+            'player_id'=>'p1', 'player_name'=>'Bob', 'target_player_id'=>null, 'target_player_name'=>null, 'x'=>$x, 'y'=>0, 'z'=>0, 'target_x'=>null, 'target_y'=>null,
+            'target_z'=>null, 'zone_id'=>null, 'zone_name'=>null, 'weapon_class'=>null, 'weapon_name'=>null, 'distance'=>null, 'reason'=>null, 'synthetic'=>0,
+            'ingested_at'=>$at, 'metadata_json'=>json_encode(['asset'=>$asset])];
+        $store->insert($event); $store->projectAssetEvent($event);
+    }
+};
+$path = function (string $id, string $now = '2026-12-17T13:00:00+00:00') use ($store): ?array {
+    foreach ($store->vehiclePaths('server-p', $now) as $p) if ($p['asset_id'] === $id) return $p;
+    return null;
+};
+$xs = fn(?array $p) => $p === null ? null : array_map(fn($q) => (float)$q['x'], $p['points']);
+
+$trip('parked', [['12:00:00', 'see', 10.0], ['12:30:00', 'see', 12.0]]);
+check_history($path('parked') === null, 'a parked vehicle has no path');
+$trip('drive', [['12:00:00', 'see', 100.0], ['12:10:00', 'started', 101.0], ['12:10:10', 'see', 200.0], ['12:10:20', 'see', 400.0], ['12:10:25', 'stopped', 480.0], ['12:10:30', 'see', 485.0], ['12:40:00', 'see', 485.0]]);
+$p = $path('drive');
+check_history($xs($p) === [101.0, 200.0, 400.0, 480.0, 485.0], 'path runs from engine start to the resting place');
+check_history($p['driver'] === 'Bob' && $p['moving'] === false && $p['class_name'] === 'Sedan_02', 'path names the driver and is finished');
+check_history($path('drive', '2026-12-18T13:00:00+00:00') === null, 'paths older than 24 hours are gone');
+$trip('drive', [['12:50:00', 'started', 485.0], ['12:50:10', 'see', 600.0]]);
+check_history($xs($path('drive')) === [485.0, 600.0], 'only the latest trip is shown');
+check_history($path('drive', '2026-12-17T12:50:20+00:00')['moving'] === true, 'a trip under way is marked as moving');
+$trip('stall', [['12:00:00', 'see', 0.0], ['12:10:00', 'started', 0.0], ['12:10:10', 'see', 300.0], ['12:10:15', 'stopped', 320.0], ['12:10:40', 'started', 320.0], ['12:10:50', 'see', 700.0], ['12:11:00', 'stopped', 800.0]]);
+check_history($xs($path('stall'))[0] === 0.0 && max($xs($path('stall'))) === 800.0, 'a short stall does not cut the path in two');
+$trip('push', [['12:00:00', 'see', 0.0], ['12:30:00', 'see', 60.0], ['12:30:10', 'see', 120.0]]);
+check_history($xs($path('push')) === [0.0, 60.0, 120.0] && $path('push')['driver'] === null, 'moved without an engine start: path from where it stood, no driver');
+$trip('idle', [['12:00:00', 'see', 0.0], ['12:10:00', 'started', 0.0], ['12:15:00', 'stopped', 0.0]]);
+check_history($path('idle') === null, 'engine run on the spot is not a path');
+$trip('crash', [['12:00:00', 'see', 0.0], ['12:10:00', 'started', 0.0], ['12:10:10', 'see', 300.0], ['12:40:00', 'started', 300.0], ['12:40:10', 'see', 900.0]]);
+check_history($xs($path('crash')) === [300.0, 900.0], 'a stop missed in a server restart does not join two trips');
+$trip('gone', [['12:00:00', 'see', 0.0], ['12:10:00', 'see', 500.0]]);
+$store->markAssetDeparted('server-p', 'gone', 'removed', '2026-12-17T12:11:00+00:00');
+check_history($path('gone') === null, 'a removed vehicle leaves the map');
+check_history($store->vehiclePaths('server-b', '2026-12-17T13:00:00+00:00') === [], 'paths stay on their own server');
+
 fwrite(STDOUT, "PASS: vehicle movement history\n");
