@@ -83,6 +83,9 @@ class SentinelAssetSelfTest
         // Kill feed names (2026-12-16).
         Check("ai_prefix_dropped", SentinelKillFeedNames.WithoutAiPrefix("AI Cyril (Svetloyarsk)") == "Cyril (Svetloyarsk)");
         Check("other_names_kept", SentinelKillFeedNames.WithoutAiPrefix("Aidan") == "Aidan" && SentinelKillFeedNames.WithoutAiPrefix("AI ") == "AI " && SentinelKillFeedNames.WithoutAiPrefix("") == "");
+        // Why a vehicle went (2026-12-17).
+        Check("removal_with_player", SentinelAssetIndex.RemovalJson(96.6, 3888000, -1, "p1", "A\"b", 7.4) == "{\"health_percent\": 97, \"lifetime_before_s\": 3888000, \"lifetime_s\": -1, \"nearest_player\": {\"id\": \"p1\", \"name\": \"A'b\", \"distance_m\": 7}}");
+        Check("removal_nobody_online", SentinelAssetIndex.RemovalJson(0, -1, -1, "", "", -1) == "{\"health_percent\": 0, \"lifetime_before_s\": -1, \"lifetime_s\": -1, \"nearest_player\": null}");
         return s_Failures;
     }
 

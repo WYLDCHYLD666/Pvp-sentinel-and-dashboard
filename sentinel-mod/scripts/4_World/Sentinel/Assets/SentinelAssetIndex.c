@@ -17,6 +17,8 @@ class SentinelAssetRecord
     ref array<string> territory_member_ids = new array<string>();
     // Departed bases only: the base ID its surviving members now belong to.
     string superseded_by;
+    // Vehicles only: lifetime in seconds at the last tick; the engine reports -1 once it is deleting the car.
+    float lifetime = -1;
 }
 
 class SentinelAssetIndex
@@ -242,7 +244,12 @@ class SentinelAssetIndex
             if (next != "")
             {
                 rec.state = next;
-                SentinelEventStore.RecordIndexedAssetEvent("vehicle_" + next, null, rec, rec.pos, "vehicle_native_hook", "vehicle_" + next);
+                string removal = "";
+                if (next == "removed")
+                {
+                    removal = RemovalDetails(entity, rec.lifetime);
+                }
+                SentinelEventStore.RecordIndexedAssetEvent("vehicle_" + next, null, rec, rec.pos, "vehicle_native_hook", "vehicle_" + next, removal);
             }
             s_Departed.Insert(rec);
             return;
@@ -266,6 +273,46 @@ class SentinelAssetIndex
             }
             s_BasesDirty = true;
         }
+    }
+
+    // Facts at the moment a vehicle goes. The nearest player is context, never blame.
+    static string RemovalDetails(EntityAI vehicle, float lifetimeBefore)
+    {
+        string nearId = "";
+        string nearName = "";
+        float nearest = -1;
+        array<Man> players = new array<Man>();
+        GetGame().GetPlayers(players);
+        foreach (Man man : players)
+        {
+            if (!man || !man.GetIdentity())
+            {
+                continue;
+            }
+            float distance = vector.Distance(man.GetPosition(), vehicle.GetPosition());
+            if (nearest < 0 || distance < nearest)
+            {
+                nearest = distance;
+                nearId = man.GetIdentity().GetId();
+                nearName = man.GetIdentity().GetName();
+            }
+        }
+        return RemovalJson(vehicle.GetHealth01("", "") * 100, lifetimeBefore, vehicle.GetLifetime(), nearId, nearName, nearest);
+    }
+
+    static string RemovalJson(float healthPercent, float lifetimeBefore, float lifetimeNow, string nearId, string nearName, float nearMetres)
+    {
+        int health = Math.Round(healthPercent);
+        int before = Math.Round(lifetimeBefore);
+        int now = Math.Round(lifetimeNow);
+        string json = "{\"health_percent\": " + health.ToString() + ", \"lifetime_before_s\": " + before.ToString() + ", \"lifetime_s\": " + now.ToString();
+        if (nearId == "")
+        {
+            return json + ", \"nearest_player\": null}";
+        }
+        int metres = Math.Round(nearMetres);
+        json += ", \"nearest_player\": {\"id\": \"" + SentinelEventStore.EscapeJsonPublic(nearId) + "\", \"name\": \"" + SentinelEventStore.EscapeJsonPublic(nearName) + "\"";
+        return json + ", \"distance_m\": " + metres.ToString() + "}}";
     }
 
     static void MarkPendingStore(EntityAI entity)
@@ -430,6 +477,7 @@ class SentinelAssetIndex
                 rec.scope = scope;
             }
             rec.pos = car.GetPosition();
+            rec.lifetime = car.GetLifetime();
             if (rec.id != "")
             {
                 vehicleCount++;

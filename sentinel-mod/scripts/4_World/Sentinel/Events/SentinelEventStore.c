@@ -30,7 +30,7 @@ class SentinelEventStore
     private static ref array<string> s_EventAssetOwnerNames = new array<string>();
     private static ref array<string> s_EventAssetOwnerSources = new array<string>();
     // Pre-built JSON object for aggregated damage events ("" for none).
-    private static ref array<string> s_EventAssetDamage = new array<string>();
+    private static ref array<string> s_EventAssetDetails = new array<string>();
     private static ref map<string, bool> s_ObservedAssetIds = new map<string, bool>();
     private static bool s_HasBaseline = false;
     private static int s_NextSequence = 1;
@@ -67,7 +67,7 @@ class SentinelEventStore
         s_EventAssetOwnerIds.Clear();
         s_EventAssetOwnerNames.Clear();
         s_EventAssetOwnerSources.Clear();
-        s_EventAssetDamage.Clear();
+        s_EventAssetDetails.Clear();
         s_ObservedAssetIds.Clear();
         // Init runs before the repeating player scan starts. Treat the known
         // empty set as the baseline so players present on the first scan emit
@@ -351,7 +351,7 @@ class SentinelEventStore
 
     // Block 1: events for assets tracked by SentinelAssetIndex, using its
     // stable IDs instead of the positional registry.
-    static void RecordIndexedAssetEvent(string eventType, PlayerBase actor, SentinelAssetRecord rec, vector position, string evidenceSource, string evidenceType)
+    static void RecordIndexedAssetEvent(string eventType, PlayerBase actor, SentinelAssetRecord rec, vector position, string evidenceSource, string evidenceType, string removalJson = "")
     {
         if (!rec || rec.id == "")
         {
@@ -366,7 +366,12 @@ class SentinelEventStore
             playerId = actor.GetIdentity().GetId();
         }
 
-        AddAssetEvent(eventType, playerName, playerId, position, rec.id, rec.kind, rec.class_name, rec.state, rec.owner_status, rec.owner_id, rec.owner_name, rec.owner_source, evidenceSource, evidenceType);
+        AddAssetEvent(eventType, playerName, playerId, position, rec.id, rec.kind, rec.class_name, rec.state, rec.owner_status, rec.owner_id, rec.owner_name, rec.owner_source, evidenceSource, evidenceType, removalJson == "");
+        if (removalJson != "")
+        {
+            s_EventAssetDetails.Set(s_EventAssetDetails.Count() - 1, removalJson);
+            WriteEventsFile();
+        }
     }
 
     // One aggregated damage window (SentinelDamageAggregator).
@@ -378,7 +383,7 @@ class SentinelEventStore
         }
 
         AddAssetEvent(eventType, attackerName, attackerId, position, rec.id, rec.kind, rec.class_name, rec.state, rec.owner_status, rec.owner_id, rec.owner_name, rec.owner_source, "asset_damage_hook", "damage_window", false);
-        s_EventAssetDamage.Set(s_EventAssetDamage.Count() - 1, damageJson);
+        s_EventAssetDetails.Set(s_EventAssetDetails.Count() - 1, damageJson);
         WriteEventsFile();
     }
 
@@ -635,7 +640,7 @@ class SentinelEventStore
         s_EventAssetOwnerIds.Insert("");
         s_EventAssetOwnerNames.Insert("");
         s_EventAssetOwnerSources.Insert("");
-        s_EventAssetDamage.Insert("");
+        s_EventAssetDetails.Insert("");
     }
 
     private static void EnforceRetentionLimit()
@@ -670,7 +675,7 @@ class SentinelEventStore
             s_EventAssetOwnerIds.Remove(0);
             s_EventAssetOwnerNames.Remove(0);
             s_EventAssetOwnerSources.Remove(0);
-            s_EventAssetDamage.Remove(0);
+            s_EventAssetDetails.Remove(0);
         }
     }
 
@@ -828,10 +833,15 @@ class SentinelEventStore
                 FPrintln(file, "        \"ownership_evidence\": {");
                 FPrintln(file, "          \"type\": \"" + evidenceType + "\",");
                 FPrintln(file, "          \"source\": \"" + EscapeJson(evidenceSource) + "\"");
-                if (s_EventAssetDamage.Get(i) != "")
+                if (s_EventAssetDetails.Get(i) != "")
                 {
                     FPrintln(file, "        },");
-                    FPrintln(file, "        \"damage\": " + s_EventAssetDamage.Get(i));
+                    string detailsKey = "damage";
+                    if (s_EventTypes.Get(i) == "vehicle_removed")
+                    {
+                        detailsKey = "removal";
+                    }
+                    FPrintln(file, "        \"" + detailsKey + "\": " + s_EventAssetDetails.Get(i));
                 }
                 else
                 {
