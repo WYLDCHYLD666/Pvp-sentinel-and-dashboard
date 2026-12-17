@@ -614,9 +614,9 @@ SQL;
                 LEFT JOIN events e ON e.server_id=a.server_id AND e.source_event_id=a.source_event_id
                 WHERE a.server_id=:server_id AND a.asset_id=:asset_id
             UNION ALL
-            SELECT v.observed_at, v.evidence_type, NULL, e.x, e.z, e.metadata_json FROM intelligence_asset_evidence v
-                LEFT JOIN events e ON e.server_id=v.server_id AND e.source_event_id=v.source_event_id
-                WHERE v.server_id=:server_id AND v.asset_id=:asset_id AND v.evidence_type=\'vehicle_removed\'
+            SELECT v.observed_at, e.event_type, NULL, e.x, e.z, e.metadata_json FROM intelligence_asset_evidence v
+                JOIN events e ON e.server_id=v.server_id AND e.source_event_id=v.source_event_id
+                WHERE v.server_id=:server_id AND v.asset_id=:asset_id AND e.event_type=\'vehicle_removed\'
             ORDER BY 1 DESC LIMIT '.$limit);
         $stmt->execute(['server_id'=>$serverId, 'asset_id'=>$assetId]);
         return array_map(function (array $row): array {

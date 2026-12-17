@@ -57,8 +57,9 @@ $gone = function (string $id, string $at, array $extra) use ($store): array {
         'player_id'=>null, 'player_name'=>null, 'target_player_id'=>null, 'target_player_name'=>null, 'x'=>1, 'y'=>5, 'z'=>2,
         'target_x'=>null, 'target_y'=>null, 'target_z'=>null, 'zone_id'=>null, 'zone_name'=>null, 'weapon_class'=>null, 'weapon_name'=>null,
         'distance'=>null, 'reason'=>null, 'synthetic'=>0, 'ingested_at'=>$at,
-        'metadata_json'=>json_encode(['asset'=>['id'=>$id, 'kind'=>'vehicle', 'identity_scope'=>'ENGINE_PERSISTENT', 'state'=>'removed'],
-            'ownership_evidence'=>['type'=>'vehicle_removed', 'source'=>'vehicle_native_hook']] + $extra)];
+        'metadata_json'=>json_encode(['asset'=>['id'=>$id, 'kind'=>'vehicle', 'identity_scope'=>'ENGINE_PERSISTENT', 'state'=>'removed', 'owner_source'=>'vehicle_native_hook'],
+            // What the mod really sends for a vehicle without an owner source.
+            'ownership_evidence'=>['type'=>'world_observation', 'source'=>'vehicle_removed']] + $extra)];
     $store->insert($event);
     $store->projectAssetEvent($event);
     return $store->vehicleHistory('server-a', $id)[0] ?? [];
