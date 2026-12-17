@@ -51,6 +51,24 @@ check_history(array_column($history, 'type') === ['moved', 'vehicle_engine_start
 check_history($history[1]['player_name'] === 'Bob' && (float)$history[1]['x'] === 121.0, 'engine event keeps driver and place');
 check_history(count($store->vehicleHistory('server-a', 'vehicle:p:1', 2)) === 2, 'limit applies');
 
+// A removal shows what the mod recorded about it; one from an older mod shows without details.
+$gone = function (string $id, string $at, array $extra) use ($store): array {
+    $event = ['server_id'=>'server-a', 'source_event_id'=>'gone' . $id, 'session_id'=>'s', 'sequence'=>null, 'event_type'=>'vehicle_removed', 'timestamp_utc'=>$at,
+        'player_id'=>null, 'player_name'=>null, 'target_player_id'=>null, 'target_player_name'=>null, 'x'=>1, 'y'=>5, 'z'=>2,
+        'target_x'=>null, 'target_y'=>null, 'target_z'=>null, 'zone_id'=>null, 'zone_name'=>null, 'weapon_class'=>null, 'weapon_name'=>null,
+        'distance'=>null, 'reason'=>null, 'synthetic'=>0, 'ingested_at'=>$at,
+        'metadata_json'=>json_encode(['asset'=>['id'=>$id, 'kind'=>'vehicle', 'identity_scope'=>'ENGINE_PERSISTENT', 'state'=>'removed'],
+            'ownership_evidence'=>['type'=>'vehicle_removed', 'source'=>'vehicle_native_hook']] + $extra)];
+    $store->insert($event);
+    $store->projectAssetEvent($event);
+    return $store->vehicleHistory('server-a', $id)[0] ?? [];
+};
+$row = $gone('vehicle:p:gone', '2026-12-16T12:04:30+00:00', ['removal'=>['health_percent'=>97, 'lifetime_s'=>-1, 'nearest_player'=>null]]);
+check_history($row['type'] === 'vehicle_removed' && $row['removal']['health_percent'] === 97 && !array_key_exists('details', $row), 'removal details shown');
+$row = $gone('vehicle:p:gone-old', '2026-12-16T12:04:30+00:00', []);
+check_history($row['type'] === 'vehicle_removed' && !isset($row['removal']), 'an older removal shows without details');
+check_history($store->vehicleHistory('server-b', 'vehicle:p:gone') === [], 'removals stay with their server');
+
 $see('2026-12-16T12:00:00+00:00', 100, 'base:1', 'server-a', 'base');
 check_history((int)$db->query("SELECT COUNT(*) FROM intelligence_vehicle_positions WHERE asset_id='base:1'")->fetchColumn() === 0, 'bases have no movement history');
 check_history($places('vehicle:p:1', 'server-b') === [], 'another server sees nothing');
