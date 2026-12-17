@@ -6,6 +6,10 @@ declare(strict_types=1);
  *
  * Reuses the encrypted connection record managed by server-connection.php.
  * It deliberately has no HTTP entry point and never prints credentials.
+ *
+ * With a second argument (a Unix time, 2026-12-16) it only refreshes assets.json, every 10 seconds until
+ * then, so vehicle positions arrive faster than the once-a-minute cron. Failures there stay quiet: the
+ * normal pull reports them each minute.
  */
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
@@ -13,6 +17,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 const SENTINEL_MAX_EVENT_BYTES = 10485760;
+const SENTINEL_POSITION_SECONDS = 10;
 
 function fail(string $message, int $exitCode = 1): void
 {
@@ -22,8 +27,8 @@ function fail(string $message, int $exitCode = 1): void
 
 function serverIdFromArgs(array $argv): string
 {
-    if (count($argv) !== 2 || !preg_match('/^[A-Za-z0-9_-]{1,80}$/', $argv[1])) {
-        fail('Usage: php pull-events.php <server-id>', 2);
+    if (count($argv) < 2 || count($argv) > 3 || !preg_match('/^[A-Za-z0-9_-]{1,80}$/', $argv[1]) || !ctype_digit($argv[2] ?? '0')) {
+        fail('Usage: php pull-events.php <server-id> [positions-until]', 2);
     }
     return $argv[1];
 }
@@ -189,11 +194,28 @@ require_once $dashboardRoot . '/dashboard/event-engine/lib/EventIngestor.php';
 require_once $dashboardRoot . '/dashboard/event-engine/lib/AssetSnapshotIngestor.php';
 $source = sourcePath($dashboardRoot, $serverId);
 $connection = loadConnection($dashboardRoot, $serverId);
+$assetsFile = dirname($source) . '/assets.json';
+$positionsUntil = (int)($argv[2] ?? 0);
+if ($positionsUntil > 0) {
+    $store = new SentinelEventStoreDb($eventDb, $dashboardRoot . '/dashboard/event-engine/migrations/001_events.sql');
+    $ingestor = new SentinelAssetSnapshotIngestor($store);
+    $seen = @md5_file($assetsFile);
+    while (time() + SENTINEL_POSITION_SECONDS <= $positionsUntil) {
+        sleep(SENTINEL_POSITION_SECONDS);
+        if (!downloadAssets($connection, $assetsFile) || ($hash = @md5_file($assetsFile)) === $seen) continue;
+        $seen = $hash;
+        try {
+            $ingestor->ingestFile($serverId, $assetsFile);
+        } catch (Throwable $e) {
+            // Half-written file: the next round gets a whole one.
+        }
+    }
+    exit(0);
+}
 downloadEvents($connection, $source);
 $store = new SentinelEventStoreDb($eventDb, $dashboardRoot . '/dashboard/event-engine/migrations/001_events.sql');
 $result = (new SentinelEventIngestor($store))->ingestFile($serverId, $source);
 
-$assetsFile = dirname($source) . '/assets.json';
 $result['assets'] = 'skipped';
 if (downloadAssets($connection, $assetsFile)) {
     try {
