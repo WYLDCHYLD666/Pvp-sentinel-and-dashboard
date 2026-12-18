@@ -6,6 +6,7 @@ class SentinelZoneDefinition
     string shape;
     bool enabled;
     int priority;
+    bool pvp_enabled;
     string entry_message;
     string exit_message;
     ref array<float> centre;
@@ -19,6 +20,12 @@ class SentinelZoneDefinition
         radius = 0;
         centre = new array<float>();
         points = new array<ref array<float>>();
+    }
+
+    // PvP zones always allow fighting; other types only when the dashboard turned it on.
+    bool AllowsPvP()
+    {
+        return type == "pvp" || pvp_enabled;
     }
 }
 

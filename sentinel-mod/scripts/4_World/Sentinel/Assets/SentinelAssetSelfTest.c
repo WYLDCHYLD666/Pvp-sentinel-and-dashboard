@@ -71,7 +71,21 @@ class SentinelAssetSelfTest
         Check("second_key_no_flip", !SentinelAssetOwnership.HolderChanged("p2", bothKeys));
         Check("new_holder_detected", SentinelAssetOwnership.HolderChanged("p3", bothKeys) && SentinelAssetOwnership.HolderChanged("", bothKeys));
         Check("json_unsafe_name", SentinelEventStore.EscapeJsonPublic("a\"b\\c\nd") == "a'b/c d");
+        // PvP per zone (2026-12-15).
+        string zoneJson = "{\"schema\":1,\"revision\":1,\"zones\":[{\"id\":\"a\",\"type\":\"event\",\"shape\":\"circle\",\"enabled\":true,\"pvp_enabled\":true,\"centre\":[100,100],\"radius\":50},{\"id\":\"b\",\"type\":\"event\",\"shape\":\"circle\",\"enabled\":true,\"centre\":[300,100],\"radius\":50},{\"id\":\"c\",\"type\":\"pvp\",\"shape\":\"circle\",\"enabled\":true,\"centre\":[500,100],\"radius\":50}]}";
+        SentinelPvPZoneManager zones = new SentinelPvPZoneManager();
+        Check("zone_test_loads", zones.LoadForSelfTest(zoneJson));
+        Check("event_zone_pvp_on", zones.ArePositionsInSamePvPZone("90 0 100", "110 0 100") && zones.IsPositionInPvPZone("100 0 100"));
+        Check("event_zone_default_off", !zones.ArePositionsInSamePvPZone("290 0 100", "310 0 100"));
+        Check("pvp_zone_still_on", zones.ArePositionsInSamePvPZone("490 0 100", "510 0 100"));
+        Check("pvp_needs_same_zone", !zones.ArePositionsInSamePvPZone("100 0 100", "500 0 100") && !zones.ArePositionsInSamePvPZone("100 0 100", "200 0 100"));
         Check("json_plain_name_unchanged", SentinelEventStore.EscapeJsonPublic("O'Neil [TAG]") == "O'Neil [TAG]");
+        // Kill feed names (2026-12-16).
+        Check("ai_prefix_dropped", SentinelKillFeedNames.WithoutAiPrefix("AI Cyril (Svetloyarsk)") == "Cyril (Svetloyarsk)");
+        Check("other_names_kept", SentinelKillFeedNames.WithoutAiPrefix("Aidan") == "Aidan" && SentinelKillFeedNames.WithoutAiPrefix("AI ") == "AI " && SentinelKillFeedNames.WithoutAiPrefix("") == "");
+        // Why a vehicle went (2026-12-17).
+        Check("removal_with_player", SentinelAssetIndex.RemovalJson(96.6, 3888000, -1, "p1", "A\"b", 7.4) == "{\"health_percent\": 97, \"lifetime_before_s\": 3888000, \"lifetime_s\": -1, \"nearest_player\": {\"id\": \"p1\", \"name\": \"A'b\", \"distance_m\": 7}}");
+        Check("removal_nobody_online", SentinelAssetIndex.RemovalJson(0, -1, -1, "", "", -1) == "{\"health_percent\": 0, \"lifetime_before_s\": -1, \"lifetime_s\": -1, \"nearest_player\": null}");
         return s_Failures;
     }
 
