@@ -11,12 +11,13 @@ class SentinelVehicleAliases
 {
     private static ref SentinelVehicleAliasData s_Data;
 
-    static string GlobalIdHex(CarScript car)
+    static string GlobalIdHex(EntityAI vehicle)
     {
 #ifdef EXPANSIONMODVEHICLE
-        if (car && car.GetExpansionVehicle())
+        ExpansionVehicle expansionVehicle = ExpansionVehicle.Get(vehicle);
+        if (expansionVehicle)
         {
-            ExpansionGlobalID gid = car.GetExpansionVehicle().GetGlobalID();
+            ExpansionGlobalID gid = expansionVehicle.GetGlobalID();
             if (gid && !gid.IsZero())
             {
                 return gid.IDToHex();
@@ -26,16 +27,16 @@ class SentinelVehicleAliases
         return "";
     }
 
-    // Expansion writes the storage file before it deletes the car, so at delete time
-    // the file existing is the evidence that the car is being covered, not removed.
-    static bool IsBeingStored(string gidHex)
+    // Covering and the garage both delete through Expansion's DeleteSavedEntity, which
+    // names the vehicle while it deletes it. A left-over storage file proves nothing.
+    static bool IsBeingStored(EntityAI vehicle)
     {
-        if (gidHex == "")
+        if (!vehicle)
         {
             return false;
         }
 #ifdef EXPANSIONMODVEHICLE
-        return FileExist(ExpansionEntityStorageModule.GetFileName(gidHex));
+        return ExpansionEntityStorageModule.GetSavedEntityToBeDeleted() == vehicle;
 #else
         return false;
 #endif

@@ -60,7 +60,7 @@ class SentinelAssetSelfTest
         // Covered Expansion vehicles keep their Sentinel ID (2026-12-13).
         Check("alias_wins", SentinelVehicleAliases.Pick("vehicle:p:1-2-3-4", "vehicle:p:9-9-9-9") == "vehicle:p:1-2-3-4");
         Check("no_alias_uses_engine", SentinelVehicleAliases.Pick("", "vehicle:p:9-9-9-9") == "vehicle:p:9-9-9-9");
-        Check("empty_gid_never_stored", !SentinelVehicleAliases.IsBeingStored(""));
+        Check("nothing_saved_never_stored", !SentinelVehicleAliases.IsBeingStored(null));
         SentinelVehicleAliases.Remember("", "vehicle:p:1-2-3-4");
         Check("empty_gid_not_remembered", SentinelVehicleAliases.Lookup("") == "");
 
@@ -86,6 +86,9 @@ class SentinelAssetSelfTest
         // Why a vehicle went (2026-12-17).
         Check("removal_with_player", SentinelAssetIndex.RemovalJson(96.6, 3888000, -1, "p1", "A\"b", 7.4) == "{\"health_percent\": 97, \"lifetime_before_s\": 3888000, \"lifetime_s\": -1, \"nearest_player\": {\"id\": \"p1\", \"name\": \"A'b\", \"distance_m\": 7}}");
         Check("removal_nobody_online", SentinelAssetIndex.RemovalJson(0, -1, -1, "", "", -1) == "{\"health_percent\": 0, \"lifetime_before_s\": -1, \"lifetime_s\": -1, \"nearest_player\": null}");
+        // Vanilla boats and motorbikes (2026-12-18): the game's own classes reach our hooks.
+        Check("boat_is_tracked", GetGame().IsKindOf("Boat_01_Orange", "BoatScript"));
+        Check("motorbikes_are_tracked", GetGame().IsKindOf("Motorbike_01_Red", "MotorbikeScript") && GetGame().IsKindOf("Motorbike_02_Red", "MotorbikeScript"));
         return s_Failures;
     }
 

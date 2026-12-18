@@ -30,7 +30,7 @@ class SentinelAssetIndex
     private static int s_StartMs;
     private static string s_LastCountLine;
 
-    private static ref map<int, CarScript> s_Vehicles = new map<int, CarScript>();
+    private static ref map<int, Transport> s_Vehicles = new map<int, Transport>();
     private static ref map<int, ref SentinelAssetRecord> s_VehicleRecords = new map<int, ref SentinelAssetRecord>();
 
     private static ref map<int, BaseBuildingBase> s_BaseObjects = new map<int, BaseBuildingBase>();
@@ -87,7 +87,7 @@ class SentinelAssetIndex
 
     // ---- lifecycle entry points -------------------------------------------
 
-    static void OnVehicleInit(CarScript car)
+    static void OnVehicleInit(Transport car)
     {
         if (!Enabled() || !car)
         {
@@ -106,7 +106,7 @@ class SentinelAssetIndex
         GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).CallLater(SentinelAssetIndex.RegisterBaseObject, 1000, false, obj);
     }
 
-    static void RegisterVehicle(CarScript car)
+    static void RegisterVehicle(Transport car)
     {
         if (!car || s_ShuttingDown)
         {
@@ -173,7 +173,7 @@ class SentinelAssetIndex
             return;
         }
 
-        CarScript car = CarScript.Cast(entity);
+        Transport car = Transport.Cast(entity);
         if (car)
         {
             RegisterVehicle(car);
@@ -230,8 +230,8 @@ class SentinelAssetIndex
             {
                 return;
             }
-            string gid = SentinelVehicleAliases.GlobalIdHex(CarScript.Cast(entity));
-            bool covering = SentinelVehicleAliases.IsBeingStored(gid);
+            string gid = SentinelVehicleAliases.GlobalIdHex(entity);
+            bool covering = SentinelVehicleAliases.IsBeingStored(entity);
             string next = NextStateOnDelete(false, pendingStore || covering, killed);
             if (next == "stored")
             {
@@ -422,7 +422,7 @@ class SentinelAssetIndex
         }
     }
 
-    static CarScript VehicleOf(SentinelAssetRecord rec)
+    static Transport VehicleOf(SentinelAssetRecord rec)
     {
         foreach (int key, SentinelAssetRecord candidate : s_VehicleRecords)
         {
@@ -465,7 +465,7 @@ class SentinelAssetIndex
         int vehicleCount = 0;
         foreach (int key, SentinelAssetRecord rec : s_VehicleRecords)
         {
-            CarScript car = s_Vehicles.Get(key);
+            Transport car = s_Vehicles.Get(key);
             if (!car || !rec)
             {
                 continue;
