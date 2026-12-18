@@ -603,19 +603,28 @@ SQL;
         return $stmt->fetchAll();
     }
 
-    /** Saved places plus recorded use and damage of one vehicle, newest first. Engine events keep the place from the original event. */
+    /** Saved places plus recorded use, damage and removal of one vehicle, newest first. Engine events keep the place from the original event. */
     public function vehicleHistory(string $serverId, string $assetId, int $limit = 100): array
     {
         $limit = max(1, min(200, $limit));
-        $stmt = $this->pdo->prepare('SELECT sampled_at AS at, reason AS type, NULL AS player_name, x, z FROM intelligence_vehicle_positions
+        $stmt = $this->pdo->prepare('SELECT sampled_at AS at, reason AS type, NULL AS player_name, x, z, NULL AS details FROM intelligence_vehicle_positions
                 WHERE server_id=:server_id AND asset_id=:asset_id
             UNION ALL
-            SELECT a.occurred_at, a.activity_type, a.player_name, e.x, e.z FROM intelligence_asset_activity a
+            SELECT a.occurred_at, a.activity_type, a.player_name, e.x, e.z, NULL FROM intelligence_asset_activity a
                 LEFT JOIN events e ON e.server_id=a.server_id AND e.source_event_id=a.source_event_id
                 WHERE a.server_id=:server_id AND a.asset_id=:asset_id
+            UNION ALL
+            SELECT v.observed_at, e.event_type, NULL, e.x, e.z, e.metadata_json FROM intelligence_asset_evidence v
+                JOIN events e ON e.server_id=v.server_id AND e.source_event_id=v.source_event_id
+                WHERE v.server_id=:server_id AND v.asset_id=:asset_id AND e.event_type=\'vehicle_removed\'
             ORDER BY 1 DESC LIMIT '.$limit);
         $stmt->execute(['server_id'=>$serverId, 'asset_id'=>$assetId]);
-        return $stmt->fetchAll();
+        return array_map(function (array $row): array {
+            // Only what the mod recorded about the removal (alpha12 and later); older removals have none.
+            $removal = json_decode((string)$row['details'], true)['removal'] ?? null;
+            unset($row['details']);
+            return is_array($removal) ? $row + ['removal'=>$removal] : $row;
+        }, $stmt->fetchAll());
     }
 
     // Trips closer together than this are one path (a stall, or the last place saved just after the engine stops).
