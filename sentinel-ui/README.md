@@ -48,3 +48,8 @@ Rollback baseline: `SentinelUI-v0.2.8-hatched-zones.zip`.
 
 Expected client log line: `[SentinelUI] inventory skin enabled=true`.
 Expected server log lines: `[SentinelUI] skin self-check failures=0`, `[SentinelUI] stats self-check failures=0`.
+
+## Sentinel territory flag (0.6.2)
+
+- `Sentinel_Flag` in `config.cpp` shows up as "Sentinel" in Expansion's territory flag menu. No script or server setting is involved.
+- Art: `tools/make-flag-art.ps1`; texture: `gui/textures/flag/sentinel_flag_co.paa`. Placed flags save that path, so do not move or rename it.
