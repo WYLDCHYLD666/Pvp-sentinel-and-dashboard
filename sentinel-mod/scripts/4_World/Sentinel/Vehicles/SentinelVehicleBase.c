@@ -62,6 +62,36 @@ modded class CarScript
         SentinelAssetIndex.OnDeleted(this);
         super.EEDelete(parent);
     }
+
+#ifdef GhostzBunkers
+    // The bunker lift thaws a parked car and moves it up, and players nearby can keep drawing it in
+    // the wrong place. One move up can call this twice, so reload the car once, after the last call.
+    override void GBK_LiftMove(vector destination, float yaw, bool parked)
+    {
+        super.GBK_LiftMove(destination, yaw, parked);
+        GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).Remove(SentinelReloadForPlayers);
+        if (!parked && GetGame().IsServer())
+        {
+            GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).CallLater(SentinelReloadForPlayers, 500, false);
+        }
+    }
+
+    void SentinelReloadForPlayers()
+    {
+        // Never take the car away from under someone sitting in it.
+        for (int i = 0; i < CrewSize(); i++)
+        {
+            if (CrewMember(i))
+            {
+                return;
+            }
+        }
+
+        GetGame().RemoteObjectTreeDelete(this);
+        GetGame().RemoteObjectTreeCreate(this);
+        Print(SentinelConstants.LOG_PREFIX + " bunker lift car reloaded for players: " + GetType() + " at " + GetPosition().ToString());
+    }
+#endif
 }
 
 modded class BoatScript
