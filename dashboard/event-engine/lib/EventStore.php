@@ -768,6 +768,32 @@ SQL;
         return array_slice(array_reverse($sessions), 0, max(1, min(100, $limit)));
     }
 
+    /**
+     * Raid sessions on every base with damage in the last $days, newest first, each with its base
+     * attached (owner, position) for the Raids tab and the map's "raid ongoing" badge.
+     */
+    public function recentRaids(string $serverId, string $nowUtc, int $days = 7, int $limit = 50): array
+    {
+        $since = (int)strtotime($nowUtc) - max(1, min(30, $days)) * 86400;
+        $stmt = $this->pdo->prepare("SELECT DISTINCT asset_id FROM intelligence_asset_activity
+            WHERE server_id=:server_id AND activity_type IN ('base_damage','base_object_destroyed') AND occurred_at>=:since");
+        $stmt->execute(['server_id'=>$serverId, 'since'=>gmdate('c', $since)]);
+        $raids = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $assetId) {
+            $asset = $this->asset($serverId, (string)$assetId);
+            if ($asset === null || $asset['asset_kind'] !== 'base') continue;
+            $meta = json_decode((string)$asset['metadata_json'], true);
+            $base = ['asset_id'=>$asset['asset_id'], 'identity_scope'=>(string)($meta['identity_scope'] ?? ''), 'state'=>$asset['state'],
+                'owner_status'=>$asset['owner_status'], 'owner_player_name'=>$asset['owner_player_name'], 'x'=>$asset['x'], 'z'=>$asset['z']];
+            foreach ($this->baseRaids($serverId, (string)$assetId, $nowUtc, 100) as $s) {
+                if ((int)strtotime($s['last_activity_at']) < $since) break; // newest first, so the rest are older
+                $raids[] = $s + ['base'=>$base];
+            }
+        }
+        usort($raids, fn($a, $b) => strtotime($b['started_at']) <=> strtotime($a['started_at']));
+        return array_slice($raids, 0, max(1, min(200, $limit)));
+    }
+
     // [start, end|null] Purge periods from purge_started / purge_ended events.
     private function purgePeriods(string $serverId): array
     {

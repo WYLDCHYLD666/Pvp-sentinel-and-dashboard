@@ -24,6 +24,7 @@ try {
     if ($action === 'list') {
         intelligence_reply(200, ['ok'=>true, 'data'=>['assets'=>$store->listAssets($serverId, $kind, ['status'=>$_GET['owner_status'] ?? '', 'state'=>$_GET['state'] ?? '', 'owner'=>$_GET['owner'] ?? '', 'limit'=>(int)($_GET['limit'] ?? 50)])]]);
     }
+    if ($action === 'recent_raids' && $kind === 'base') intelligence_reply(200, ['ok'=>true, 'data'=>['raids'=>$store->recentRaids($serverId, gmdate('c'), (int)($_GET['days'] ?? 7), (int)($_GET['limit'] ?? 50))]]);
     if ($action === 'paths' && $kind === 'vehicle') intelligence_reply(200, ['ok'=>true, 'data'=>['paths'=>$store->vehiclePaths($serverId, gmdate('c'))]]);
     $assetId = trim((string)($_GET['asset'] ?? ''));
     $asset = $store->asset($serverId, $assetId);
