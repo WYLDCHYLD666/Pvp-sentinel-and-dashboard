@@ -89,6 +89,13 @@ class SentinelAssetSelfTest
         // Vanilla boats and motorbikes (2026-12-18): the game's own classes reach our hooks.
         Check("boat_is_tracked", GetGame().IsKindOf("Boat_01_Orange", "BoatScript"));
         Check("motorbikes_are_tracked", GetGame().IsKindOf("Motorbike_01_Red", "MotorbikeScript") && GetGame().IsKindOf("Motorbike_02_Red", "MotorbikeScript"));
+        // Zombies are removed from trader zones only (2026-12-19).
+        string traderJson = "{\"schema\":1,\"revision\":1,\"zones\":[{\"id\":\"t\",\"type\":\"trader\",\"shape\":\"circle\",\"enabled\":true,\"priority\":100,\"centre\":[100,100],\"radius\":50},{\"id\":\"p\",\"type\":\"pvp\",\"shape\":\"circle\",\"enabled\":true,\"priority\":200,\"centre\":[140,100],\"radius\":20},{\"id\":\"off\",\"type\":\"trader\",\"shape\":\"circle\",\"enabled\":false,\"centre\":[500,100],\"radius\":50}]}";
+        SentinelPvPZoneManager traderZones = new SentinelPvPZoneManager();
+        Check("trader_zone_test_loads", traderZones.LoadForSelfTest(traderJson));
+        Check("trader_zone_clears_zombies", traderZones.IsInTraderZone("100 0 100"));
+        Check("other_places_keep_zombies", !traderZones.IsInTraderZone("200 0 100") && !traderZones.IsInTraderZone("500 0 100") && !zones.IsInTraderZone("100 0 100"));
+        Check("higher_priority_zone_keeps_zombies", !traderZones.IsInTraderZone("140 0 100"));
         return s_Failures;
     }
 
