@@ -121,4 +121,13 @@ check_raid(count($unknown) === 1 && $unknown[0]['classification'] === 'UNCONFIRM
 check_raid($store->baseRaids('server-a', 'base:missing', $now) === [], 'unknown base has no sessions');
 check_raid(count($store->baseRaids('server-b', $T, $now)) === 1, 'server B sees only its own damage');
 
+// Server-wide list for the Raids tab: both bases on server A, newest first, base attached; older than the window left out.
+$recent = $store->recentRaids('server-a', $now);
+check_raid(count($recent) === 5, 'recent raids: 4 on the territory base + 1 on the anchor base, got ' . count($recent));
+check_raid($recent[0]['status'] === 'ongoing' && $recent[0]['base']['asset_id'] === $T, 'newest raid first, with its base');
+check_raid($recent[0]['base']['x'] == 1 && $recent[0]['base']['owner_status'] === 'VERIFIED', 'base position and owner attached');
+check_raid(in_array('base:anchor:9', array_column(array_column($recent, 'base'), 'asset_id'), true), 'unknown-owner base listed too');
+check_raid($store->recentRaids('server-a', '2026-12-20T00:00:00+00:00', 7) === [], 'raids older than the window are left out');
+check_raid(count($store->recentRaids('server-b', $now)) === 1, 'server B lists only its own raids');
+
 echo "PASS: raid sessions\n";
