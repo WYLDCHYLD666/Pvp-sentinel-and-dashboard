@@ -15,7 +15,7 @@ class SentinelAssetIdentity
         return prefix + "p:" + b1.ToString() + "-" + b2.ToString() + "-" + b3.ToString() + "-" + b4.ToString();
     }
 
-    static string VehicleId(CarScript car, out string scope)
+    static string VehicleId(Transport car, out string scope)
     {
         scope = "PENDING";
         if (!car)

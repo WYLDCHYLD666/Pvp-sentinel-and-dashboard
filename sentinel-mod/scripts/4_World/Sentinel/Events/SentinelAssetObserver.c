@@ -44,7 +44,7 @@ class SentinelAssetObserver
                     continue;
                 }
 
-                CarScript vehicle = CarScript.Cast(object);
+                Transport vehicle = Transport.Cast(object);
                 if (vehicle)
                 {
                     string vehicleId = SentinelAssetRegistry.Resolve("vehicle", vehicle.GetType(), vehicle.GetPosition(), config.vehicle_id_match_radius_metres);

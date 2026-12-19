@@ -8,23 +8,24 @@ class SentinelAssetOwnership
         return oldStatus != newStatus || oldId != newId;
     }
 
-    static void ApplyVehicleOwner(CarScript car, SentinelAssetRecord rec)
+    static void ApplyVehicleOwner(Transport car, SentinelAssetRecord rec)
     {
         string status = "UNKNOWN";
         string ownerId = "";
         string ownerName = "";
         string source = "";
 #ifdef EXPANSIONMODVEHICLE
-        // GetExpansionVehicle() accessors; the CarScript.Expansion_GetOwner*
+        // ExpansionVehicle accessors; the CarScript.Expansion_GetOwner*
         // wrappers are deprecated and log an error with a stack trace per call.
-        if (car && car.GetExpansionVehicle())
+        ExpansionVehicle expansionVehicle = ExpansionVehicle.Get(car);
+        if (expansionVehicle)
         {
-            string uid = car.GetExpansionVehicle().GetOwnerUID();
+            string uid = expansionVehicle.GetOwnerUID();
             if (uid != "")
             {
                 status = "VERIFIED";
                 ownerId = uid;
-                ownerName = car.GetExpansionVehicle().GetOwnerName();
+                ownerName = expansionVehicle.GetOwnerName();
                 source = "expansion_vehicle_key";
             }
         }
@@ -41,16 +42,17 @@ class SentinelAssetOwnership
 
     // A player carrying the vehicle's paired key is associated with it. Keys get
     // lent, so this never touches the owner fields.
-    private static void ApplyKeyHolder(CarScript car, SentinelAssetRecord rec)
+    private static void ApplyKeyHolder(Transport car, SentinelAssetRecord rec)
     {
 #ifdef EXPANSIONMODVEHICLE
-        if (!rec || rec.id == "" || !car || !car.GetExpansionVehicle())
+        ExpansionVehicle expansionVehicle = ExpansionVehicle.Get(car);
+        if (!rec || rec.id == "" || !expansionVehicle)
         {
             return;
         }
 
         array<ExpansionCarKey> keys = new array<ExpansionCarKey>();
-        ExpansionCarKey.GetKeysForVehicle(car.GetExpansionVehicle(), keys);
+        ExpansionCarKey.GetKeysForVehicle(expansionVehicle, keys);
         array<PlayerBase> holders = new array<PlayerBase>();
         array<string> holderIds = new array<string>();
         foreach (ExpansionCarKey key : keys)

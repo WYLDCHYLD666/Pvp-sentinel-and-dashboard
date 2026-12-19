@@ -49,6 +49,12 @@ class SentinelPvPZoneManager
 
         GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).CallLater(SentinelPvPZoneManager.PlayerZoneTick, SentinelConstants.ZONE_PLAYER_SCAN_INTERVAL_MS, true);
 
+        if (SentinelAssetIntelligenceSettings.Get().trader_zone_zombie_removal_enabled)
+        {
+            GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).CallLater(ZombieBase.SentinelSweepTraderZones, SentinelConstants.ZONE_ZOMBIE_SWEEP_INTERVAL_MS, true);
+            Print(SentinelConstants.LOG_PREFIX + " trader zone zombie removal on");
+        }
+
         Print(SentinelConstants.LOG_PREFIX + " zone contract adapter initialized");
     }
 
@@ -333,6 +339,20 @@ class SentinelPvPZoneManager
         }
 
         return winner;
+    }
+
+    // Checks trader zones alone first: almost every zombie is nowhere near one.
+    bool IsInTraderZone(vector position)
+    {
+        foreach (SentinelZoneDefinition zone : m_Zones)
+        {
+            if (zone && zone.type == "trader" && ContainsPosition(zone, position))
+            {
+                return GetWinningZone(position).type == "trader";
+            }
+        }
+
+        return false;
     }
 
     SentinelZoneDefinition FindZoneById(string zoneId)

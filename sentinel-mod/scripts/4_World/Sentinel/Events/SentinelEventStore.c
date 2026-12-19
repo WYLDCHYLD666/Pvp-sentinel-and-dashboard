@@ -387,7 +387,7 @@ class SentinelEventStore
         WriteEventsFile();
     }
 
-    static void RecordVehicleActivity(CarScript vehicle, string eventType, PlayerBase player = null)
+    static void RecordVehicleActivity(Transport vehicle, string eventType, PlayerBase player = null)
     {
         if (!vehicle || (eventType != "vehicle_engine_started" && eventType != "vehicle_engine_stopped" && eventType != "vehicle_damaged"))
         {

@@ -18,6 +18,7 @@ class SentinelConstants
     static const string ZONE_CONTRACT_NAME = "sentinel.zone-config";
     static const int ZONE_RELOAD_INTERVAL_MS = 30000;
     static const int ZONE_PLAYER_SCAN_INTERVAL_MS = 5000;
+    static const int ZONE_ZOMBIE_SWEEP_INTERVAL_MS = 10000;
 
     static const string FALLBACK_FILE = "$profile:Sentinel_build_info.json";
 }

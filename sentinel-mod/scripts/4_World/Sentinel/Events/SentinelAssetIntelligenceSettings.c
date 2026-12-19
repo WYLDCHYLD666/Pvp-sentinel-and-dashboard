@@ -17,6 +17,9 @@ class SentinelAssetIntelligenceConfig
     int snapshot_interval_ms = 60000;
     int snapshot_settle_seconds = 120;
     int damage_aggregate_ms = 30000;
+
+    // Delete living zombies inside trader zones (v0.11.0-alpha14).
+    bool trader_zone_zombie_removal_enabled = true;
 }
 
 class SentinelAssetIntelligenceSettings
