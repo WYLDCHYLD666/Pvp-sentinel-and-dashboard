@@ -7,7 +7,7 @@ class CfgPatches
         requiredVersion = 0.1;
         // Client-side mod: must never require the server-only Sentinel mod (SentinelServer),
         // otherwise the server ties SentinelUI to a mod clients do not have and kicks them.
-        requiredAddons[] = {"DZ_Data", "DZ_Scripts", "DZ_Sounds_Effects", "DayZExpansion_Navigation_Scripts"};
+        requiredAddons[] = {"DZ_Data", "DZ_Scripts", "DZ_Sounds_Effects", "DZ_Gear_Camping", "DayZExpansion_Navigation_Scripts"};
     };
 };
 
@@ -18,7 +18,7 @@ class CfgMods
         dir = "SentinelUI";
         name = "Sentinel UI";
         author = "Sentinel Project";
-        version = "0.6.1-sentinel-ui";
+        version = "0.6.2-sentinel-ui";
         type = "mod";
         dependencies[] = {"Game", "World", "Mission"};
 
@@ -42,6 +42,19 @@ class CfgMods
                 files[] = {"SentinelUI/scripts/5_Mission/SentinelUI"};
             };
         };
+    };
+};
+
+class CfgVehicles
+{
+    class Flag_Base;
+    // Expansion lists every Flag_Base class with scope 2 in the territory flag menu, named after "color".
+    // Keep the texture path: placed flags save it.
+    class Sentinel_Flag: Flag_Base
+    {
+        scope = 2;
+        color = "Sentinel";
+        hiddenSelectionsTextures[] = {"\SentinelUI\gui\textures\flag\sentinel_flag_co.paa"};
     };
 };
 
