@@ -17,6 +17,7 @@ modded class MissionServer
 
         SentinelLogger.Init();
         SentinelPvPZoneManager.GetInstance().Init();
+        SentinelBunkerGarage.Start();
 
 #ifdef SentinelUI
         SentinelUIZoneProvider.Register(new SentinelZoneProviderForUI());
